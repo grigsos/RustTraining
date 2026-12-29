@@ -9,3 +9,6 @@ publish.workspace = true
 solutions = []
 
 [dependencies]
+
+[lints]
+workspace = true

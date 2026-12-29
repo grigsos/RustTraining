@@ -45,7 +45,7 @@ A panic saying `not yet implemented` only means a `todo!()` is left.
 15. `idioms`
 16. `capstone`
 
-A folder without a `README.md` has no exercises yet.
+That is 79 exercises. `./check.sh` is for maintainers: it expects untouched starters.
 
 ## Reading offline
 

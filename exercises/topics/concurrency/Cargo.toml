@@ -11,3 +11,6 @@ solutions = []
 [dependencies]
 rayon.workspace = true
 tokio.workspace = true
+
+[lints]
+workspace = true
