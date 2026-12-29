@@ -505,50 +505,16 @@ They work well together: `?` turns an `AppError` from step 3 into an `anyhow::Er
 
 > 📌 **See also**: [Ch. 13 — Conversion Chains and Error Handling](ch13-from-and-into-traits.md#conversion-chains-and-error-handling) translates a Python `try`/`except` chain step by step.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Parse Config Value</strong> (click to expand)</summary>
-
-**Challenge**: Write a function `parse_port(s: &str) -> Result<u16, String>` that:
-1. Rejects empty strings with error `"empty input"`
-2. Parses the string to `u16`, mapping the parse error to `"invalid number: {original_error}"`
-3. Rejects ports below 1024 with `"port {n} is privileged"`
-
-Call it with `""`, `"hello"`, `"80"`, and `"8080"` and print the results.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn parse_port(s: &str) -> Result<u16, String> {
-    if s.is_empty() {
-        return Err("empty input".to_string());
-    }
-    let port: u16 = s.parse().map_err(|e| format!("invalid number: {e}"))?;
-    if port < 1024 {
-        return Err(format!("port {port} is privileged"));
-    }
-    Ok(port)
-}
-
-fn main() {
-    for input in ["", "hello", "80", "8080"] {
-        match parse_port(input) {
-            Ok(port) => println!("✅ {input} → {port}"),
-            Err(e) => println!("❌ {input:?} → {e}"),
-        }
-    }
-}
-```
-
-**Key takeaway**: `?` with `.map_err()` replaces `try`/`except ValueError as e: raise ConfigError(f"...{e}")`: the message is kept, the original error object is not. Here a `String` is enough; when callers need to tell errors apart, use an enum. Every error path is visible in the return type.
-
-</details>
-</details>
-
 ***
 
+## Practice
 
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch10` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `error-handling 1` | `Result` and `match` | gentle |
+| `error-handling 2` | The `?` operator | gentle |
+| `error-handling 3` | `ok_or` and `map_err` | easy |
+| `error-handling 4` | A custom error enum | medium |
+| `error-handling 5` | `thiserror` and `#[from]` | medium |

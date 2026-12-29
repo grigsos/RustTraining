@@ -440,93 +440,16 @@ fn get_user_name(id: i64) -> Option<String> {
 > # assert_eq!(greet(2), "Who are you?");
 > ```
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Ways to Pay</strong> (click to expand)</summary>
-
-**Challenge**: Define an enum `Payment` with variants `Cash`, `Card { last4: String }` and `Voucher(u32)`. Write a method `fn describe(&self) -> String` using `match`, so that a loop over one of each prints `cash`, `card ending in 4242` and `voucher worth 25 euros`.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-enum Payment {
-    Cash,
-    Card { last4: String },
-    Voucher(u32),
-}
-
-impl Payment {
-    fn describe(&self) -> String {
-        match self {
-            Payment::Cash => "cash".to_string(),
-            Payment::Card { last4 } => format!("card ending in {last4}"),
-            Payment::Voucher(euros) => format!("voucher worth {euros} euros"),
-        }
-    }
-}
-
-fn main() {
-    let payments = [
-        Payment::Cash,
-        Payment::Card { last4: "4242".to_string() },
-        Payment::Voucher(25),
-    ];
-    for payment in &payments {
-        println!("{}", payment.describe());
-    }
-}
-```
-
-**Key takeaway**: One enum replaces three Python classes and the `isinstance()` checks. Add a variant without updating `describe()`, and it does not compile.
-
-</details>
-</details>
-
-<details>
-<summary><strong>🏋️ Exercise: Discount Codes with Option</strong> (click to expand)</summary>
-
-**Challenge**: A shop has two discount codes: `"SPRING"` gives 10 percent, and `"STAFF"` is valid but currently gives 0 percent.
-
-1. Write `fn discount(code: &str) -> Option<u32>` that returns the percentage, or `None` for an unknown code.
-2. Write `fn checkout(price: u32, code: &str) -> String` that returns `"You pay 180"` for price 200 and code `"SPRING"`, and `"Unknown code: OOPS"` for a code that does not exist.
-3. In `main`, print the result for all three codes. Then print the discount for `"OOPS"` with a default of 0.
-
-**Hint**: `match` works on a `&str`. In `checkout`, use `let-else` or a `match`, whichever you like.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn discount(code: &str) -> Option<u32> {
-    match code {
-        "SPRING" => Some(10),
-        "STAFF" => Some(0),
-        _ => None,
-    }
-}
-
-fn checkout(price: u32, code: &str) -> String {
-    let Some(percent) = discount(code) else {
-        return format!("Unknown code: {code}");
-    };
-    format!("You pay {}", price - price * percent / 100)
-}
-
-fn main() {
-    println!("{}", checkout(200, "SPRING"));        // You pay 180
-    println!("{}", checkout(200, "STAFF"));         // You pay 200
-    println!("{}", checkout(200, "OOPS"));          // Unknown code: OOPS
-    println!("{}", discount("OOPS").unwrap_or(0));  // 0
-}
-```
-
-**Key takeaway**: `Some(0)` and `None` are different values. In Python, a quick `if not percent:` would have told your staff that their code does not exist.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch08` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `enums 1` | Simple enum, exhaustive `match` | gentle |
+| `enums 2` | Variants with data | gentle |
+| `enums 3` | Guards and `matches!` | easy |
+| `enums 4` | `Option` and `if let` | easy |
+| `enums 5` | `let else`, parsing commands | medium |

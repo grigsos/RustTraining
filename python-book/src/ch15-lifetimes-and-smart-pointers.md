@@ -478,100 +478,13 @@ index. A `parent: Option<usize>` has no lifetime, no counter and no panic from a
 
 > 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) covers `Arc<Mutex<T>>` for multi-threaded shared state.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: The Shared Shopping List</strong> (click to expand)</summary>
-
-**Challenge**: Translate this Python program. Alice and Bob share one list, and the reminder must not keep that list alive:
-
-```python
-import weakref
-from dataclasses import dataclass, field
-
-
-@dataclass
-class ShoppingList:
-    items: list[str] = field(default_factory=list)
-
-
-@dataclass
-class Person:
-    shopping: ShoppingList
-
-    def add(self, item: str) -> None:
-        self.shopping.items.append(item)
-
-
-def remind(ref: weakref.ref[ShoppingList]) -> str:
-    shopping = ref()
-    return "no list" if shopping is None else f"{len(shopping.items)} to buy"
-
-
-shared = ShoppingList()
-reminder = weakref.ref(shared)
-alice, bob = Person(shared), Person(shared)
-del shared
-alice.add("milk")
-bob.add("bread")
-print(alice.shopping.items)  # ['milk', 'bread']
-print(remind(reminder))  # 2 to buy
-del alice, bob
-print(remind(reminder))  # no list
-```
-
-**Hint**: a `Vec<String>` can play the part of `ShoppingList`. Which wrapper gives two owners? Which one lets them change it?
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-use std::cell::RefCell;
-use std::rc::{Rc, Weak};
-
-type Shared = Rc<RefCell<Vec<String>>>;  // a short name for a long type
-
-struct Person {
-    shopping: Shared,
-}
-
-impl Person {
-    fn add(&self, item: &str) {  // &self is enough: the RefCell does the checking
-        self.shopping.borrow_mut().push(item.to_string());
-    }
-}
-
-fn remind(list: &Weak<RefCell<Vec<String>>>) -> String {
-    match list.upgrade() {
-        Some(list) => format!("{} to buy", list.borrow().len()),
-        None => String::from("no list"),
-    }
-}
-
-fn main() {
-    let shared: Shared = Rc::new(RefCell::new(Vec::new()));
-    let reminder = Rc::downgrade(&shared);
-    let alice = Person { shopping: Rc::clone(&shared) };
-    let bob = Person { shopping: shared };  // the last one can simply be moved in
-
-    alice.add("milk");
-    bob.add("bread");
-    println!("{:?}", alice.shopping.borrow());  // ["milk", "bread"]
-    println!("{}", remind(&reminder));          // 2 to buy
-#     assert_eq!(remind(&reminder), "2 to buy");
-
-    drop(alice);
-    drop(bob);                                  // the last owner goes, and the list with it
-    println!("{}", remind(&reminder));          // no list
-#     assert_eq!(remind(&reminder), "no list");
-}
-```
-
-**Key takeaway**: Each wrapper answers one question. `Rc`: who owns it? Everybody who holds one. `RefCell`: who may change it? One at a time, checked at run time. `Weak`: who only wants to know whether it is still there?
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch15` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `ownership 5` | `Box` and `Rc` | medium |
+| `python-patterns 2` | context manager to `Drop` | easy |

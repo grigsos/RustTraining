@@ -405,39 +405,3 @@ These are rough guides. Ownership takes most people the longest, so don't worry 
 
 You don't have to choose a side. Python stays a great tool. Now you have a second one for the places where Python is
 too slow, or where a mistake is too expensive.
-
-***
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Migration Decision Matrix</strong> (click to expand)</summary>
-
-**Challenge**: You maintain a Python web application with these parts. For each one, decide: **keep Python**,
-**PyO3 bridge**, or **full Rust**. Say why, and what you would measure first.
-
-1. Flask route handlers (read the request, return JSON)
-2. Thumbnails with Pillow, 10,000 images a day
-3. Database queries through SQLAlchemy
-4. A nightly job that checks a 2 GB CSV file in a pure Python loop
-5. An admin dashboard with Jinja2 templates
-
-<details>
-<summary>🔑 Solution</summary>
-
-| Part | Decision | Why |
-|---|---|---|
-| Route handlers | 🐍 Keep Python | Mostly waiting for other services |
-| Thumbnails | 🐍 Keep Python | One image every 9 seconds or so, and Pillow already runs compiled code |
-| Database queries | 🐍 Keep Python | The database does the work. Look at the queries and the indexes |
-| CSV job | 🦀 PyO3 bridge | Your own loop on the CPU, and a clean edge: path in, result out. Profile it first |
-| Admin dashboard | 🐍 Keep Python | Templates, no performance problem |
-
-The CSV job could also become a full Rust program, if nothing else in it needs Python.
-
-**Key takeaway**: The best candidate is CPU-bound code *of your own* with a clean edge. "It handles many items" is not a reason. A profile is.
-
-</details>
-</details>
-
-***

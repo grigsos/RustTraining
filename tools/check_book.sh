@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"   # rustup installs here
 bad=0
 python3 tools/check_links.py || bad=1
+python3 tools/build_exercises.py --check || { echo "Run: python3 tools/build_exercises.py --write"; bad=1; }
 flags=()
 while IFS= read -r flag; do flags+=("$flag"); done < <(
   cargo build -q --message-format=json --manifest-path tools/snippet-deps/Cargo.toml | uv run --no-project -q --python 3.15 tools/dep_flags.py)

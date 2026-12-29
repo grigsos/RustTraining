@@ -25,13 +25,14 @@ files as below, so you can switch between the page, your editor and `./ex`.
 
 ## How it works
 
-1. Pick a topic below and read `topics/<topic>/README.md`: a mini-lesson, then hints.
+1. Look up your chapter [in the table below](#when-to-do-which-exercise) and read `topics/<topic>/README.md`: a mini-lesson, then hints.
 2. Open `topics/<topic>/src/ex01.rs` and replace each `todo!()`.
 3. Check your work from this folder:
 
    ```bash
    ./ex basics 1            # check exercise 1
    ./ex basics 1 add        # only the tests that use the function `add`
+   ./ex ch06                # your progress in the exercises that belong to Ch. 6
    ./ex basics              # your progress in one topic
    ./ex                     # your progress in all topics (slow the first time)
    ```
@@ -71,24 +72,34 @@ cargo test --offline -p basics --test ex01 --features solutions   # run the offi
 
 With plain cargo, a compile error in one exercise also stops the other exercises of that topic. `./ex` avoids that.
 
-## Topics, in order
+## When to do which exercise
 
-1. `basics`
-2. `types-and-strings`
-3. `control-flow`
-4. `collections`
-5. `enums`
-6. `ownership` (take your time: this is the big one)
-7. `modules` (fine to skip at first)
-8. `error-handling`
-9. `traits-and-generics`
-10. `conversions`
-11. `closures-and-iterators`
-12. `concurrency`
-13. `unsafe-and-testing`
-14. `python-patterns`
-15. `idioms`
-16. `capstone`
+Finish a chapter of the book, then do its exercises while it is fresh. You can solve them with what you have read so far, plus the short lesson of the topic.
+`./ex ch06` shows your progress for Ch. 6. Some topics are spread over several chapters.
+
+<!-- plan -->
+| After chapter | Do |
+|---------------|----|
+| 2. Getting Started | `basics` 1 |
+| 3. Variables and Types | `basics` 2 3, `types-and-strings` 1 2 |
+| 4. Strings and Printing | `types-and-strings` 3 4 5 |
+| 5. Control Flow and Functions | `basics` 4 5, `control-flow` 1 2 3 4 5 |
+| 6. Ownership and Borrowing | `ownership` 1 2 3 4 |
+| 7. Structs and Methods | `collections` 3, `python-patterns` 1 |
+| 8. Enums and Pattern Matching | `enums` 1 2 3 4 5 |
+| 9. Data Structures and Collections | `collections` 1 2 4 5 |
+| 10. Error Handling | `error-handling` 1 2 3 4 5 |
+| 11. Crates and Modules | `modules` 1 2 3 4 |
+| 12. Traits and Generics | `traits-and-generics` 1 2 3 4 5 |
+| 13. From and Into Traits | `conversions` 1 2 3 4 5, `python-patterns` 5 |
+| 14. Closures and Iterators | `closures-and-iterators` 1 2 3 4 5, `idioms` 1 |
+| 15. Lifetimes and Smart Pointers | `ownership` 5, `python-patterns` 2 |
+| 16. Testing | `unsafe-and-testing` 1 2 3 4 |
+| 17. Threads | `concurrency` 1 2 3 4 5 |
+| 19. Calling Rust from Python | `unsafe-and-testing` 5 |
+| 20. Idiomatic Rust for Python Developers | `python-patterns` 3 4, `idioms` 2 3 4 5 |
+| 22. Capstone Project: CLI Task Manager | `capstone` 1 2 3 4 5 |
+<!-- end of plan -->
 
 That is 79 exercises. `./check.sh` is for maintainers: it expects untouched starters.
 
@@ -100,11 +111,3 @@ That is 79 exercises. `./check.sh` is for maintainers: it expects untouched star
 - To refresh both after changes to the book: `tools/build_offline.sh` (needs `mdbook` and `mdbook-mermaid`).
 - Rust's own documentation: `rustup doc`, or `rustup doc --std` for the standard library.
 - What a compiler error means: `rustc --explain E0382`
-
-## Known mistakes in the book (not fixed yet)
-
-| Chapter | The book says | Actually |
-|---|---|---|
-| 11 | `"42".try_into()` can give an `i32` | It doesn't compile. Use `"42".parse::<i32>()`. |
-| 13 | `Vec` is not `Send`/`Sync` | It is. That example fails because `shared` isn't `mut`. |
-| 13 | Code won't compile if you forget `Arc` or `Mutex` | A moved integer is copied into each thread: it compiles, and the original stays 0. |

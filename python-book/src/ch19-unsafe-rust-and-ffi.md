@@ -555,3 +555,11 @@ Export it from `_core` and `__init__.py` as before.
 </details>
 
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch19` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `unsafe-and-testing 5` | A safe wrapper around `unsafe` | medium |

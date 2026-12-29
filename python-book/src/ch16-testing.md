@@ -593,72 +593,17 @@ Flags before `--` are for Cargo, flags after it are for the test program.
 > 📌 **See also**: [Ch. 10 — Error Handling](ch10-error-handling.md) for `Result` and when to panic,
 > and [Ch. 12 — Traits and Generics](ch12-traits-and-generics.md) for `&impl Trait`.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Catch the Missing Cent</strong> (click to expand)</summary>
-
-**Challenge**: `split_bill` divides a bill, in cents, over a group of friends. It compiles, but it has two bugs.
-
-```rust
-pub fn split_bill(total: u32, people: u32) -> Result<Vec<u32>, String> {
-    let share = total / people;
-    Ok(vec![share; people as usize])     // `people` copies of `share`
-}
-```
-
-1. Write a test that splits several bills and checks that the shares add up to the total. Use a loop with a message.
-2. Write a test which says that 0 people gives an `Err`.
-3. Run `cargo test` and watch both fail. Then fix the function: the first friends pay one cent more.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-// Rust — src/bill.rs
-pub fn split_bill(total: u32, people: u32) -> Result<Vec<u32>, String> {
-    if people == 0 {
-        return Err("nobody to pay the bill".to_string());
-    }
-    let share = total / people;
-    let left_over = total % people;      // Cents that do not divide evenly
-    Ok((0..people)
-        .map(|i| if i < left_over { share + 1 } else { share })
-        .collect())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shares_add_up_to_the_total() {
-        for (total, people) in [(900, 3), (1000, 3), (1, 2), (0, 4)] {
-            let shares = split_bill(total, people).unwrap();
-            assert_eq!(shares.iter().sum::<u32>(), total, "{total} cents, {people} people");
-        }
-    }
-
-    #[test]
-    fn first_friends_pay_more() {
-        assert_eq!(split_bill(1000, 3), Ok(vec![334, 333, 333]));
-    }
-
-    #[test]
-    fn nobody_is_an_error() {
-        assert!(split_bill(1000, 0).is_err());
-    }
-}
-```
-
-With the old function, the first test reports `left: 999`, `right: 1000` and the message `1000 cents, 3 people`.
-The last one panics with `attempt to divide by zero`.
-
-**Key takeaway**: Test a rule ("the shares add up") and not only one example. A bill of 900 for 3 people passes with the bug still inside.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch16` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `unsafe-and-testing 1` | Testable functions that return `Result` | gentle |
+| `unsafe-and-testing 2` | Panics and `#[should_panic]` | gentle |
+| `unsafe-and-testing 3` | Edge cases, table-driven tests | easy |
+| `unsafe-and-testing 4` | Write your own tests | medium |
+
+> **End of Part III.** Did you skip an exercise of Ch. 12–16? This is a good moment to go back to it.

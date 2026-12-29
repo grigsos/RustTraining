@@ -309,70 +309,12 @@ You do not need to learn these now. Come back when one of them surprises you in 
 
 Others, such as `struct`, `enum`, `trait` and `move`, are explained in the chapters that need them.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: First Rust Program</strong> (click to expand)</summary>
-
-**Challenge**: Create a new Rust project and write a program that:
-1. Declares a variable `name` with your name
-2. Declares a mutable variable `count` starting at 0
-3. Uses a `for` loop over `1..=5` (Python's `range(1, 6)`) to increment `count` and print `"Hello, {name}! (count: {count})"`
-4. After the loop, prints whether `count` is even or odd using `match`
-
-Run `cargo check` after each step. When it works, break it:
-
-5. Delete the last case of your `match` and run `cargo check`. What does the compiler want, and why?
-
-**Hint**: `match` looks like Python's, with `=>` instead of `:` and no `case`. The catch-all is `_`, as in Python.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```bash
-cargo new hello_rust && cd hello_rust
-```
-
-```rust
-fn main() {
-    let name = "Pythonista";
-    let mut count = 0;
-
-    for _ in 1..=5 {
-        count += 1;
-        println!("Hello, {name}! (count: {count})");
-    }
-
-    let parity = match count % 2 {
-        0 => "even",
-        _ => "odd",
-    };
-    println!("Final count {count} is {parity}");
-}
-```
-
-Without the `_` line, step 5 gives this error (shortened):
-
-```text
-error[E0004]: non-exhaustive patterns: `i32::MIN..=-1_i32` and `1_i32..=i32::MAX` not covered
-  --> src/main.rs:10:24
-   |
-10 |     let parity = match count % 2 {
-   |                        ^^^^^^^^^ patterns `i32::MIN..=-1_i32` and `1_i32..=i32::MAX` not covered
-```
-
-A `match` must cover every value the type can hold. You know that `count % 2` is never 7, but the compiler
-only looks at the type, and that is a whole number. The `_` case covers the rest.
-
-**Key takeaways**:
-- `let` is immutable by default (you need `mut` to change `count`)
-- `1..=5` includes the 5; `1..5` would stop at 4, like Python's `range(1, 5)`
-- `match` returns a value, so you can assign it to a variable
-- No `if __name__ == "__main__"` — just `fn main()`
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch02` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `basics 1` | Functions and `format!` | gentle |

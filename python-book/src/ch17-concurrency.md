@@ -529,50 +529,16 @@ fn main() {
 
 > 📌 **See also**: [Ch. 14 — Closures and Iterators](ch14-closures-and-iterators.md) for `move` and the iterator methods that Rayon copies.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Thread-Safe Counter</strong> (click to expand)</summary>
-
-**Challenge**: In Python, you might use `threading.Lock` to protect a shared counter. Translate this to Rust: spawn 10 threads, each incrementing a shared counter 1000 times. Print the final value (should be 10000). Use `Arc<Mutex<u64>>`.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-use std::sync::{Arc, Mutex};
-use std::thread;
-
-fn main() {
-    let counter = Arc::new(Mutex::new(0u64));
-    let mut handles = vec![];
-
-    for _ in 0..10 {
-        let counter = Arc::clone(&counter);
-        handles.push(thread::spawn(move || {
-            for _ in 0..1000 {
-                let mut num = counter.lock().unwrap();
-                *num += 1;
-            }
-        }));
-    }
-
-    for handle in handles {
-        handle.join().unwrap();
-    }
-
-    println!("Final count: {}", *counter.lock().unwrap());  // 10000
-}
-```
-
-**Key takeaway**: `Arc<Mutex<T>>` is Rust's equivalent of Python's `lock = threading.Lock()` + shared variable, but in Rust the threads *cannot* change
-the shared value without it. Watch out for the one trap: a plain integer is copied into each thread, and you print 0.
-
-**Bonus**: With `thread::scope` you can drop the `Arc`. And if each thread counts for itself and returns its number through `join()`, you can drop the `Mutex` too.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch17` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `concurrency 1` | `thread::scope` | gentle |
+| `concurrency 2` | `spawn`, `join`, `move` | easy |
+| `concurrency 3` | `Arc<Mutex<T>>` | medium |
+| `concurrency 4` | Channels | medium |
+| `concurrency 5` | rayon `par_iter` | gentle |

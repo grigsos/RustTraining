@@ -563,58 +563,15 @@ Sometimes one owner is not enough, and [Ch. 15](ch15-lifetimes-and-smart-pointer
 
 > 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) shows what these rules do for you when several threads share data.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Spot the Borrow Checker Error</strong> (click to expand)</summary>
-
-**Challenge**: The compiler reports 2 errors in the following code. Identify each one and fix them without using `.clone()`.
-Your second fix will probably cause a new error, so follow that one to the end as well:
-
-```rust,compile_fail,E0502,E0507
-fn main() {
-    let mut names = vec!["Alice".to_string(), "Bob".to_string()];
-    let first = &names[0];
-    names.push("Charlie".to_string());
-    println!("First: {first}");
-
-    let greeting = make_greeting(names[0]);
-    println!("{greeting}");
-}
-
-fn make_greeting(name: String) -> String {
-    format!("Hello, {name}!")
-}
-```
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn main() {
-    let mut names = vec!["Alice".to_string(), "Bob".to_string()];
-    let first = &names[0];
-    println!("First: {first}"); // Use borrow BEFORE mutating
-    names.push("Charlie".to_string()); // Now safe — nobody is reading any more
-
-    let greeting = make_greeting(&names[0]); // Pass reference, not owned
-    println!("{greeting}");
-}
-
-fn make_greeting(name: &str) -> String { // Accept &str, not String
-    format!("Hello, {name}!")
-}
-```
-
-**Errors fixed**:
-1. **E0502, change while reading**: `first` borrows `names`, then `push` changes it. Fix: use `first` before pushing.
-2. **E0507, move out of a Vec**: `names[0]` tries to move a String out of the Vec. Fix: borrow with `&names[0]`.
-3. **E0308, the follow-up**: now the compiler says ``expected `String`, found `&String` ``, because `make_greeting`
-   still asks for ownership. It only reads the name, so it should take `&str`.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch06` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `ownership 1` | Moves and `clone` | gentle |
+| `ownership 2` | Borrowing with `&` | gentle |
+| `ownership 3` | `&mut`, E0502 and E0499 | medium |
+| `ownership 4` | Returning references | medium |

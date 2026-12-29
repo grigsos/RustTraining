@@ -478,77 +478,17 @@ Notice also that there is no "too big" check. A `u16` stops at 65535, so `parse`
 >
 > 📌 **See also**: [Ch. 10 — Error Handling](ch10-error-handling.md) covers `Result`, `?`, and custom error types with `thiserror` in depth.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Temperature Conversion Library</strong> (click to expand)</summary>
-
-**Challenge**: Build a mini temperature conversion library:
-1. Define `Celsius(f64)`, `Fahrenheit(f64)`, and `Kelvin(f64)` structs
-2. Implement `From<Celsius> for Fahrenheit` and `From<Celsius> for Kelvin`
-3. Implement `TryFrom<f64> for Kelvin` that rejects a kelvin value below 0 (absolute zero, -273.15°C)
-4. Implement `Display` for all three types (e.g., `"100.00°C"`)
-
-Then convert 100°C to both other types and print all three on one line. Hint: `into()` moves the value,
-unless the type is `Copy`.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-use std::fmt;
-
-#[derive(Clone, Copy)]      // Small, like a number: into() then copies instead of moves
-struct Celsius(f64);
-struct Fahrenheit(f64);
-struct Kelvin(f64);
-
-impl From<Celsius> for Fahrenheit {
-    fn from(c: Celsius) -> Self {
-        Fahrenheit(c.0 * 9.0 / 5.0 + 32.0)
-    }
-}
-
-impl From<Celsius> for Kelvin {
-    fn from(c: Celsius) -> Self {
-        Kelvin(c.0 + 273.15)
-    }
-}
-
-impl TryFrom<f64> for Kelvin {
-    type Error = String;
-
-    fn try_from(value: f64) -> Result<Self, Self::Error> {
-        if value.is_nan() || value < 0.0 {      // NaN < 0.0 is false, so ask separately
-            Err(format!("{value}K is not a possible temperature"))
-        } else {
-            Ok(Kelvin(value))
-        }
-    }
-}
-
-impl fmt::Display for Celsius    { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "{:.2}°C", self.0) } }
-impl fmt::Display for Fahrenheit { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "{:.2}°F", self.0) } }
-impl fmt::Display for Kelvin     { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "{:.2}K",  self.0) } }
-
-fn main() {
-    let boiling = Celsius(100.0);
-    let f: Fahrenheit = boiling.into();
-    let k: Kelvin = boiling.into();
-    println!("{boiling} = {f} = {k}");      // 100.00°C = 212.00°F = 373.15K
-
-    match Kelvin::try_from(-10.0) {
-        Ok(k) => println!("{k}"),
-        Err(e) => println!("Error: {e}"),   // Error: -10K is not a possible temperature
-    }
-}
-```
-
-**Key takeaway**: `From` handles infallible conversions (Celsius→Fahrenheit always works). `TryFrom` handles fallible ones (negative Kelvin is impossible). Python conflates both in `__init__` — Rust makes the distinction explicit in the type system.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch13` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `conversions 1` | `From` and `Into` | gentle |
+| `conversions 2` | `Display` and `to_string` | gentle |
+| `conversions 3` | `impl Into<String>`, `AsRef<str>` | easy |
+| `conversions 4` | `TryFrom` | easy |
+| `conversions 5` | `FromStr`, `parse`, error conversion | medium |
+| `python-patterns 5` | `json` to serde | medium |

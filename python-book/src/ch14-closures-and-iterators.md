@@ -480,86 +480,17 @@ Missing something? The `itertools` crate adds many more, such as `.sorted()` and
 
 > 📌 **See also**: [Ch. 9 — Data Structures and Collections](ch09-data-structures-and-collections.md) for `Vec`, `HashMap` and the `entry` API.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Comprehensions to Chains</strong> (click to expand)</summary>
-
-**Challenge**: Translate this Python to Rust. Use one iterator chain for each of the three results.
-
-```python
-lines = ["Alice:82", "Bob:95", "broken", "Cleo:78"]
-
-pairs = [line.split(":") for line in lines if ":" in line]
-scores = [(name, int(score)) for name, score in pairs]
-passed = [name for name, score in scores if score >= 80]
-best = max(scores, key=lambda s: s[1])
-print(passed, best)  # ['Alice', 'Bob'] ('Bob', 95)
-```
-
-**Hint**: `line.split_once(':')` returns `Option<(&str, &str)>`, and `?` works inside a closure that returns an `Option`.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn main() {
-    let lines = ["Alice:82", "Bob:95", "broken", "Cleo:78"];
-
-    let scores: Vec<(&str, i32)> = lines.iter()
-        .filter_map(|line| {
-            let (name, score) = line.split_once(':')?;  // No ':' → None → dropped
-            Some((name, score.trim().parse().ok()?))    // Not a number → dropped; trim() because parse() refuses spaces
-        })
-        .collect();
-
-    let passed: Vec<&str> = scores.iter()
-        .filter(|(_, score)| *score >= 80)
-        .map(|(name, _)| *name)
-        .collect();
-
-    let best = scores.iter().max_by_key(|(_, score)| *score);
-
-    println!("{passed:?} {best:?}");  // ["Alice", "Bob"] Some(("Bob", 95))
-}
-```
-
-**Key takeaway**: `filter_map` with `?` is the tidy way to parse messy input. It also skips `"Dan:abc"`, where Python's `int()` would raise. That is handy, but silent: when a bad line should be an error, collect into a `Result<Vec<_>, _>` instead.
-
-</details>
-</details>
-
-<details>
-<summary><strong>🏋️ Exercise: Look, Change or Take?</strong> (click to expand)</summary>
-
-**Challenge**: Write `make_counter()`, which returns a closure. Each call of that closure gives the next number: 1, 2, 3. Which of `Fn`, `FnMut` and `FnOnce` belongs in the return type, and why do you need `move`?
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn make_counter() -> impl FnMut() -> u32 {
-    let mut count = 0;
-    move || {
-        count += 1;
-        count
-    }
-}
-
-fn main() {
-    let mut next_id = make_counter();
-    println!("{} {} {}", next_id(), next_id(), next_id());  // 1 2 3
-
-    let mut other = make_counter();
-    println!("{}", other());  // 1 — it owns its own count
-}
-```
-
-**Key takeaway**: The closure **changes** its capture, so it is `FnMut`. It needs `move` because `count` would otherwise disappear when `make_counter` returns.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch14` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `closures-and-iterators 1` | Closures and capturing | gentle |
+| `closures-and-iterators 2` | `map`, `filter`, `collect`, `into_iter` | gentle |
+| `closures-and-iterators 3` | `sum`, `any`, `all`, `fold` | easy |
+| `closures-and-iterators 4` | `enumerate`, `zip`, `skip` | easy |
+| `closures-and-iterators 5` | Your own `Iterator` | medium |
+| `idioms 1` | index loops to iterators | gentle |

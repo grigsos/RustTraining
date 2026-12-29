@@ -1,0 +1,34 @@
+# Which exercises to do after which chapter of the book, in this order.
+# Every exercise can be solved with that chapter, the ones before it, and the short lesson of its topic.
+#
+# After a change run: python3 tools/build_exercises.py --write
+# It updates the "Practice" section of every chapter and the table in README.md.
+#
+# chapter  topic  numbers
+ch02 basics 1
+ch03 basics 2 3
+ch03 types-and-strings 1 2
+ch04 types-and-strings 3 4 5
+ch05 basics 4
+ch05 control-flow 1 2 3 4 5
+ch05 basics 5
+ch06 ownership 1 2 3 4
+ch07 collections 3
+ch07 python-patterns 1
+ch08 enums 1 2 3 4 5
+ch09 collections 1 2 4 5
+ch10 error-handling 1 2 3 4 5
+ch11 modules 1 2 3 4
+ch12 traits-and-generics 1 2 3 4 5
+ch13 conversions 1 2 3 4 5
+ch13 python-patterns 5
+ch14 closures-and-iterators 1 2 3 4 5
+ch14 idioms 1
+ch15 ownership 5
+ch15 python-patterns 2
+ch16 unsafe-and-testing 1 2 3 4
+ch17 concurrency 1 2 3 4 5
+ch19 unsafe-and-testing 5
+ch20 python-patterns 3 4
+ch20 idioms 2 3 4 5
+ch22 capstone 1 2 3 4 5

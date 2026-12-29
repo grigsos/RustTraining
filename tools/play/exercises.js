@@ -150,6 +150,11 @@
             } else {
                 const good = r.tests.filter(t => t.state === 'ok').length;
                 box.append(el('p', 'play-title', r.state === 'done' ? `All ${good} tests pass. Well done!` : `${good} of ${r.tests.length} tests pass`));
+                if (r.state === 'done' && place.dataset.next) {
+                    const next = el('a', 'play-next', `${place.dataset.label} →`);
+                    next.href = place.dataset.next;
+                    box.append(next);
+                }
                 const list = el('ul', 'play-tests');
                 let opened = false;
                 for (const t of r.tests) {
@@ -214,11 +219,12 @@
         };
         bar.append(go, tip, show, status);
         update();
-        ask({ do: 'open', topic, exercise }).then(r => {
+        const loaded = ask({ do: 'open', topic, exercise }).then(r => {
             before = r.code; editor.from(r.first); editor.set(r.code);
             status.textContent = 'saved';
         }).catch(e => { status.textContent = e.message; });
         window.addEventListener('beforeunload', e => { if (before !== null && editor.get() !== before) { save(); e.preventDefault(); } });
+        ready.push(loaded);
         // Coming back from another editor: pick up its changes if nothing was typed here.
         window.addEventListener('focus', async () => {
             if (busy || before === null || editor.get() !== before) return;
@@ -229,13 +235,19 @@
         });
     }
 
+    const ready = [];
     document.querySelectorAll('.play-exercise').forEach(equip);
-    // Progress behind each topic in the menu page
+    // The editors grow when their code arrives, which moves the exercise the link points to
+    let moved = false;
+    ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(e => window.addEventListener(e, () => { moved = true; }, { once: true, passive: true }));
+    Promise.all(ready).then(() => setTimeout(() => {
+        if (!moved && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }, 100));
+    // A tick behind every finished exercise in the plan
     if (!document.querySelector('.play-exercise')) {
-        document.querySelectorAll('main ol a').forEach(a => {
-            const topic = a.getAttribute('href').replace('.html', '');
-            const n = [1, 2, 3, 4, 5].filter(i => isDone(topic, `ex0${i}`)).length;
-            if (n) a.after(` ${n} done`);
+        document.querySelectorAll('main li > a').forEach(a => {
+            const hit = a.getAttribute('href').match(/^([a-z-]+)\.html#(ex\d\d)$/);
+            if (hit && isDone(hit[1], hit[2])) a.before('✅ ');
         });
     }
     const book = el('a', 'play-link', '📖 Book');

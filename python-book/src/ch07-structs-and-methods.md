@@ -436,72 +436,13 @@ You have met three: `__repr__` is `Debug`, `__str__` is `Display`, and `__eq__` 
 The rest, such as `__lt__`, `__hash__` and `__add__`, are traits too: see the table in
 [Ch. 12](ch12-traits-and-generics.md#common-traits-at-a-glance).
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: A Coffee Card</strong> (click to expand)</summary>
-
-**Challenge**: A café gives a free coffee after 5 stamps. Write a struct `CoffeeCard` with an `owner` (`String`) and `stamps` (`u32`), and choose `&self`, `&mut self` or `self` for each method:
-
-1. `CoffeeCard::new(owner)` takes a `&str` and starts with 0 stamps
-2. `stamp` adds one stamp
-3. `is_full` says whether there are at least 5 stamps
-4. `redeem` returns `"Free coffee for Ada!"` and uses up the card, so nobody can redeem it twice
-5. `println!("{card}")` prints `Ada: 3/5`
-
-**Hint**: Look, change or take? For number 5, copy the `impl fmt::Display` recipe from `Rectangle`.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-use std::fmt;
-
-struct CoffeeCard {
-    owner: String,
-    stamps: u32,
-}
-
-impl CoffeeCard {
-    fn new(owner: &str) -> Self {
-        CoffeeCard { owner: owner.to_string(), stamps: 0 }
-    }
-
-    fn stamp(&mut self) {           // Change
-        self.stamps += 1;
-    }
-
-    fn is_full(&self) -> bool {     // Look
-        self.stamps >= 5
-    }
-
-    fn redeem(self) -> String {     // Take
-        format!("Free coffee for {}!", self.owner)
-    }
-}
-
-impl fmt::Display for CoffeeCard {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}: {}/5", self.owner, self.stamps)
-    }
-}
-
-fn main() {
-    let mut card = CoffeeCard::new("Ada");
-    while !card.is_full() {
-        card.stamp();
-        println!("{card}");              // Ada: 1/5 ... Ada: 5/5
-    }
-    println!("{}", card.redeem());       // Free coffee for Ada!
-    // println!("{}", card.redeem());    // ❌ Error: use of moved value: `card`
-}
-```
-
-**Key takeaway**: `redeem(self)` makes "only once" a compile-time rule. In Python you would need a `redeemed` flag and a check at runtime.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch07` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `collections 3` | Structs and `impl` | easy |
+| `python-patterns 1` | dataclass to struct with derives | gentle |

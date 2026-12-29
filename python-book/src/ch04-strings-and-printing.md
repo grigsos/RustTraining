@@ -390,75 +390,14 @@ println!("{p:?}");                     // Same, with inline syntax
 
 > 📌 **See also**: [Ch. 6 — Ownership and Borrowing](ch06-ownership-and-borrowing.md) explains what "owned" and "borrowed" really mean, and why `String` and `&str` have to be two types.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Hide the Name</strong> (click to expand)</summary>
-
-**Challenge**: A support tool must not show full customer names. Write two functions:
-
-- `tidy(raw: &str) -> &str` removes the spaces around a name.
-- `mask(raw: &str) -> String` tidies the name, keeps the first character and replaces every other
-  character with `*`. An empty name gives an empty string.
-
-Print each masked name right-aligned in 8 columns, followed by its number of characters and bytes. In Python:
-
-```python
-def mask(raw: str) -> str:
-    name = raw.strip()
-    return name[:1] + "*" * (len(name) - 1)
-
-
-for raw in ["  Alice ", "Zoë", " Émile", "   "]:
-    name = raw.strip()
-    print(f"{mask(raw):>8} | {len(name)} chars, {len(name.encode())} bytes")
-```
-
-```text
-   A**** | 5 chars, 5 bytes
-     Z** | 3 chars, 4 bytes
-   É**** | 5 chars, 6 bytes
-         | 0 chars, 0 bytes
-```
-
-**Hints**: `for raw in [...] { }` loops over the names. `.len()` and `.count()` return a `usize`, which
-cannot go below zero, so `0 - 1` overflows ([Ch. 3](ch03-built-in-types-and-variables.md)). `n.saturating_sub(1)` stops at 0.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn tidy(raw: &str) -> &str {
-    raw.trim()                              // A view into raw: nothing is copied
-}
-
-fn mask(raw: &str) -> String {
-    let name = tidy(raw);
-    let first: String = name.chars().take(1).collect();   // "" if name is empty
-    let hidden = name.chars().count().saturating_sub(1);
-    format!("{first}{}", "*".repeat(hidden))              // New text: a String
-}
-
-fn main() {
-    for raw in ["  Alice ", "Zoë", " Émile", "   "] {
-        let name = tidy(raw);
-        println!(
-            "{:>8} | {} chars, {} bytes",
-            mask(raw),
-            name.chars().count(),
-            name.len()
-        );
-    }
-}
-```
-
-**Key takeaway**: `tidy` only points at part of the text it was given, so it returns `&str`. `mask` builds
-text that did not exist before, so it returns `String`. And `&name[0..1]` would have
-passed the test with Alice, then panicked on Émile.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch04` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `types-and-strings 3` | `String` and `&str` | easy |
+| `types-and-strings 4` | Chars and bytes | medium |
+| `types-and-strings 5` | Formatting | medium |

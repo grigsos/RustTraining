@@ -455,58 +455,15 @@ for item in &items { println!("{item}"); }
 
 ***
 
-## Exercises
+## Practice
 
-<details>
-<summary><strong>🏋️ Exercise: Code Review Checklist</strong> (click to expand)</summary>
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch20` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
 
-**Challenge**: A Python developer wrote this Rust code. It works. Find five improvements:
-
-```rust
-fn get_name(names: Vec<String>, index: i32) -> String {
-    if index >= 0 && (index as usize) < names.len() {
-        return names[index as usize].clone();
-    } else {
-        return String::from("");
-    }
-}
-
-fn main() {
-    let mut result = String::from("");
-    let names = vec!["Alice".to_string(), "Bob".to_string()];
-    result = get_name(names.clone(), 0);
-    println!("{}", result);
-}
-```
-
-<details>
-<summary>🔑 Solution</summary>
-
-1. Take `&[String]`, not `Vec<String>`: the function only looks.
-2. Use `usize` for the index, so it cannot be negative.
-3. Return `Option<&str>` instead of an empty string.
-4. Use `.get()` instead of checking the bounds by hand.
-5. Pass a reference in `main`, so there is nothing to clone.
-
-```rust
-fn get_name(names: &[String], index: usize) -> Option<&str> {
-    names.get(index).map(|name| name.as_str())
-}
-
-fn main() {
-    let names = vec!["Alice".to_string(), "Bob".to_string()];
-    match get_name(&names, 0) {
-        Some(name) => println!("{name}"),     // Alice
-        None => println!("Not found"),
-    }
-}
-```
-
-Bonus: the tools find two more. `cargo clippy` flags the needless `return`s, and the compiler warns that the first value of `result` is never read.
-
-**Key takeaway**: Borrow when you only look, and let the return type say "maybe nothing".
-
-</details>
-</details>
-
-***
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `python-patterns 3` | dict of dicts to typed structs | easy |
+| `python-patterns 4` | default arguments to a builder | medium |
+| `idioms 2` | `String` and `clone` to `&str` | easy |
+| `idioms 3` | `-1` sentinel to `Option` | easy |
+| `idioms 4` | `unwrap` to `Result` and `?` | medium |
+| `idioms 5` | one giant function to three small ones | medium |

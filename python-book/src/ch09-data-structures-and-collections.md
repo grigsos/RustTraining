@@ -496,60 +496,15 @@ All but `IndexMap` live in `std::collections`.
 
 > 📌 **See also**: [Ch. 14 — Closures and Iterators](ch14-closures-and-iterators.md) shows how to filter, transform and collect all of these in one chain.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Word Frequency Counter</strong> (click to expand)</summary>
-
-**Challenge**:
-
-1. Write a function that takes a `&str` sentence and returns a `HashMap<String, usize>` of word frequencies (case-insensitive). In Python this is `Counter(s.lower().split())`.
-2. Write a second function that returns the top 3 words as a `Vec<(String, usize)>`: highest count first, and words with the same count in alphabetical order. In Python this is `sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:3]`.
-
-**Hint**: A `HashMap` can't be sorted, but a `Vec` can: `counts.into_iter().collect()` turns the map into a `Vec` of pairs. Then `sort_by` takes a function that compares two items. `a.cmp(b)` sorts upwards, `b.cmp(a)` downwards, and `.then(...)` breaks ties.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-use std::collections::HashMap;
-
-fn word_frequencies(text: &str) -> HashMap<String, usize> {
-    let mut counts = HashMap::new();
-    for word in text.split_whitespace() {
-        let key = word.to_lowercase();
-        *counts.entry(key).or_insert(0) += 1;
-    }
-    counts
-}
-
-fn top_three(counts: HashMap<String, usize>) -> Vec<(String, usize)> {
-    let mut pairs: Vec<(String, usize)> = counts.into_iter().collect();
-    // .1 is the count (b first = largest first), .0 is the word
-    pairs.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    pairs.truncate(3);           // Keep at most 3; fine if there are fewer
-    pairs
-}
-
-fn main() {
-    let text = "The quick brown fox jumps over the lazy fox";
-    let counts = word_frequencies(text);
-    println!("{} different words", counts.len());  // 7 different words
-
-    for (word, count) in top_three(counts) {       // counts moves in here
-        println!("{word}: {count}");
-    }
-    // fox: 2
-    // the: 2
-    // brown: 1
-}
-```
-
-**Key takeaway**: `entry().or_insert()` is Rust's equivalent of `defaultdict` or `Counter`. The `*` is needed because `or_insert` returns `&mut usize`. Without the tie-break on the word, "fox" and "the" would swap places at random between runs, because the pairs come out of the `HashMap` in random order.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch09` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `collections 1` | Tuples | gentle |
+| `collections 2` | Arrays and slices | gentle |
+| `collections 4` | `Vec` | easy |
+| `collections 5` | `HashMap` and `entry` | medium |

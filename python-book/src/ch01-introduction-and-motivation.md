@@ -469,32 +469,3 @@ graph LR
 | Packaging | `pyproject.toml` | `Cargo.toml` | Similar declarative config |
 | REPL | `python` interactive | No REPL (use tests/`cargo run`) | Compile-first workflow |
 | Type annotations | Optional, not enforced at run time | Required in function signatures, mostly inferred elsewhere | Types are not decorative |
-
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Mental Model Check</strong> (click to expand)</summary>
-
-**Challenge**: For each Python snippet, predict what Rust would require differently. Don't write code — just describe the constraint.
-
-1. `x = [1, 2, 3]; y = x; x.append(4)` — What happens in Rust?
-2. `data = None; print(data.upper())` — How does Rust prevent this?
-3. `import threading; shared = []; threading.Thread(target=shared.append, args=(1,)).start()` — What does Rust demand?
-
-<details>
-<summary>🔑 Solution</summary>
-
-1. **Ownership move**: `let y = x;` moves the list to `y`, so `x.push(4)` is a compile error. Use `let y = x.clone();` for a second list. Borrowing with `let y = &x;` works only if you stop using `y` before the push. And `x` must be declared with `let mut` to change at all.
-2. **No null**: `data` can't be missing unless its type says so: `Option<String>`. You must then deal with both cases, for example with `match` or `if let`. (`.unwrap()` also compiles, but it panics on `None`.)
-3. **Say who owns it**: Rust won't compile threads that change the same list without protection. You move the list into the thread, lend it to a scoped thread, or share it with `Arc<Mutex<Vec<i32>>>`. With a `Mutex`, you can't reach the list without taking the lock.
-
-**Key takeaway**: Rust shifts many runtime failures to compile-time errors. The "friction" you feel is the compiler catching real bugs.
-
-</details>
-</details>
-
-***
-
-

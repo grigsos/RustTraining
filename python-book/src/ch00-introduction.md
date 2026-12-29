@@ -24,11 +24,13 @@ systems language with compile-time memory safety.
 | 22 | Capstone project | 2–3 days | Build a complete CLI app tying everything together |
 
 **How to use the exercises:**
-- Chapters include hands-on exercises in collapsible `<details>` blocks with solutions
-- **Always try the exercise before expanding the solution.** Struggling with the borrow checker is part of learning — the compiler's error messages are your teacher
-- If you're stuck for more than 15 minutes, expand the solution, study it, then close it and try again from scratch
+- Almost every chapter ends with a **Practice** list. Do those exercises right away, while the chapter is fresh. You can solve them with what you have read so far, plus the short lesson on the exercise page
+- Run `uv run tools/play.py` in the repository's main folder and click an exercise: you get an editor, a **Check** button and hints that fit your mistake. In a terminal, `./ex ch06` in the `exercises` folder checks the exercises of Ch. 6
+- **Always try the exercise before opening the answer.** Struggling with the borrow checker is part of learning — the compiler's error messages are your teacher
+- If you're stuck for more than 15 minutes, open the hints one by one, then the answer. Study it, then close it and try again from scratch
+- Ch. 18 and 19 also have an exercise in the chapter itself, for async and PyO3
 - The [Rust Playground](https://play.rust-lang.org/) lets you run code without a local install
-- For more practice, the repository's `exercises` folder has short exercises with tests, hints and solutions. They work offline after a one-time setup; start with its `README.md`
+- The exercises work offline after a one-time setup, described in `exercises/README.md`
 
 **Difficulty indicators:**
 - 🟢 **Beginner** — Direct translation from Python concepts

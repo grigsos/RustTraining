@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Learner's helper. Works offline and never changes your files.
 #   ./ex                    progress in every topic
+#   ./ex ch06               progress in the exercises for chapter 6 of the book
 #   ./ex basics             progress in one topic
 #   ./ex basics 3           check exercise 3
 #   ./ex basics 3 clock     run only the tests that use the function `clock`
@@ -70,11 +71,26 @@ progress() { # topic
   printf '%-24s %s of %s done\n' "$t" "$done_" "$all"
 }
 
+chapter() { # ch06: its exercises, from PLAN.txt
+  local ch topic numbers n st all=0 done_=0
+  ch=$(printf 'ch%02d' "$((10#${1#ch}))")
+  grep -q "^$ch " PLAN.txt || die "No exercises for $ch. Chapters: $(grep -o '^ch[0-9]*' PLAN.txt | uniq | tr '\n' ' ')"
+  while read -r _ topic numbers; do
+    for n in $numbers; do
+      st=$(state "$(limited one "$topic" "$(number "$n")" 2>&1 </dev/null)")
+      all=$((all + 1)); [ "$st" = "done" ] && done_=$((done_ + 1))
+      printf '  %-26s %s\n' "$topic $n" "$st"
+    done
+  done < <(grep "^$ch " PLAN.txt)
+  printf '%-24s %s of %s done\n' "$ch" "$done_" "$all"
+}
+
 case $# in
-0) for t in basics types-and-strings control-flow collections enums ownership modules \
-     error-handling traits-and-generics conversions closures-and-iterators concurrency \
-     unsafe-and-testing python-patterns idioms capstone; do progress "$t"; done ;;
-1) case $1 in -h|--help|help) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 0 ;; esac
+0) for t in basics types-and-strings control-flow ownership collections enums error-handling \
+     modules traits-and-generics conversions closures-and-iterators unsafe-and-testing \
+     concurrency python-patterns idioms capstone; do progress "$t"; done ;;
+1) case $1 in -h|--help|help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0 ;; esac
+   case $1 in ch[0-9]|ch[0-9][0-9]) chapter "$1"; exit 0 ;; esac
    check_topic "$1"; details=1; progress "$1" ;;
 *)
   if [ "$1" = answer ]; then

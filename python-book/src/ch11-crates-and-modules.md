@@ -418,79 +418,17 @@ cargo clippy --workspace          # Lint everything
 > In a uv workspace all packages share one environment, so a forgotten dependency can work on
 > your machine and fail for your users.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Module Visibility</strong> (click to expand)</summary>
-
-**Challenge, step 1**: Predict which of the lines A, B and C compile and which don't. Then check with `cargo run`.
-
-```rust,compile_fail,E0603
-mod kitchen {
-    fn secret_recipe() -> &'static str { "42 spices" }  // &'static str = text built into the program
-    pub fn menu() -> &'static str { "Today's special" }
-
-    pub mod staff {
-        pub fn cook() -> String {
-            format!("Cooking with {}", super::secret_recipe())
-        }
-    }
-}
-
-fn main() {
-    println!("{}", kitchen::menu());             // Line A
-    println!("{}", kitchen::secret_recipe());    // Line B
-    println!("{}", kitchen::staff::cook());      // Line C
-}
-```
-
-**Challenge, step 2**: Remove the line that fails. Then move `kitchen` to its own file and `staff` to another,
-without changing `main()`. Which files do you need, and where does each `mod` line go?
-
-<details>
-<summary>🔑 Solution</summary>
-
-**Step 1**
-
-- **Line A**: ✅ Compiles — `menu()` is `pub`
-- **Line B**: ❌ Compile error — `secret_recipe()` is private to `kitchen`
-- **Line C**: ✅ Compiles — `staff` and `cook()` are both `pub`, and `cook()` can access `secret_recipe()` via `super::` (child modules can access their parent's private items)
-
-**Step 2**
-
-```rust,ignore
-// src/main.rs
-mod kitchen;
-
-fn main() {
-    println!("{}", kitchen::menu());
-    println!("{}", kitchen::staff::cook());
-}
-
-// src/kitchen.rs
-pub mod staff;                       // `pub`, or main() cannot reach it
-
-fn secret_recipe() -> &'static str { "42 spices" }
-pub fn menu() -> &'static str { "Today's special" }
-
-// src/kitchen/staff.rs
-pub fn cook() -> String {
-    format!("Cooking with {}", super::secret_recipe())
-}
-```
-
-The output is the same as before:
-
-```text
-Today's special
-Cooking with 42 spices
-```
-
-**Key takeaway**: Children see their parent's private items; everyone else needs `pub`. Python's `_private` only asks politely. And moving a module to a file changes where the code lives, not its path: `super::` and `kitchen::staff::cook()` stay as they were.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch11` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `modules 1` | Nested `mod`, paths, `use` | gentle |
+| `modules 2` | A private module behind a public API, `pub(crate)` | easy |
+| `modules 3` | Private fields and a constructor | medium |
+| `modules 4` | `pub use` re-exports | medium |
+
+> **End of Part II.** Did you skip an exercise of Ch. 6–11? This is a good moment to go back to it.

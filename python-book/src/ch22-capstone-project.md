@@ -20,6 +20,9 @@ This capstone project uses concepts from most of the book:
 - **Ch. 14**: Closures and iterators (filtering, mapping)
 - **Ch. 16**: Testing
 
+> 💡 **Want a warm-up first?** The `capstone` exercises in the [Practice](#practice) list at the end build a smaller program, an expense tracker,
+> in five steps with tests and hints. After that you can build `rustdo` with much less help.
+
 ***
 
 ## The Project: `rustdo`
@@ -622,3 +625,15 @@ Once you have the basic version working, try these enhancements:
 > 🎓 **Congratulations!** If you've built this project, you've used most of the core Rust in this book in one real program. Generics, lifetimes and concurrency are waiting for your next one. You're no longer only a Python developer learning Rust: you've built and tested a Rust tool of your own.
 
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch22` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `capstone 1` | Data model: enum, struct, `Display` | gentle |
+| `capstone 2` | Parsing a line, with a custom error | medium |
+| `capstone 3` | Summaries: iterators and `HashMap` | easy |
+| `capstone 4` | JSON with serde | easy |
+| `capstone 5` | `run_command`: everything together (do 01, 02 and 04 first: 05 contains their answers) | medium |

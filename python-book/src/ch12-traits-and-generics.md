@@ -541,76 +541,16 @@ Three dunders are not traits but ordinary functions or methods, by convention: `
 
 > 📌 **See also**: [Ch. 13 — From and Into Traits](ch13-from-and-into-traits.md) covers the conversion traits (`From`, `Into`, `TryFrom`) in depth.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Generic Summary Trait</strong> (click to expand)</summary>
-
-**Challenge**: Build a small news feed.
-
-1. Define a trait `Summary` with a method `fn summarize(&self) -> String`
-2. Implement it for `Article { title: String, body: String }` (title and the first 20 characters of the body) and `Tweet { username: String, content: String }`
-3. Write `notify`, which takes one item of either type and prints its summary
-4. Write `print_feed`, which takes a list with articles *and* tweets, and prints every summary
-
-**Hint**: One of the two functions needs `impl`, the other needs `dyn`. For the first 20 characters, use `.chars().take(20).collect()`; slicing with `[..20]` panics if byte 20 is in the middle of a character.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-trait Summary {
-    fn summarize(&self) -> String;
-}
-
-struct Article { title: String, body: String }
-struct Tweet { username: String, content: String }
-
-impl Summary for Article {
-    fn summarize(&self) -> String {
-        let preview: String = self.body.chars().take(20).collect();
-        format!("{} — {}...", self.title, preview)
-    }
-}
-
-impl Summary for Tweet {
-    fn summarize(&self) -> String {
-        format!("@{}: {}", self.username, self.content)
-    }
-}
-
-fn notify(item: &impl Summary) {              // One item: impl
-    println!("📢 {}", item.summarize());
-}
-
-fn print_feed(items: &[Box<dyn Summary>]) {   // Mixed list: dyn
-    for item in items {
-        println!("- {}", item.summarize());
-    }
-}
-
-fn main() {
-    let article = Article {
-        title: "Rust is great".to_string(),
-        body: "Here is why Python developers like Rust".to_string(),
-    };
-    let tweet = Tweet {
-        username: "rustacean".to_string(),
-        content: "Just shipped my first crate!".to_string(),
-    };
-    notify(&article);   // 📢 Rust is great — Here is why Python d...
-    notify(&tweet);     // 📢 @rustacean: Just shipped my first crate!
-
-    let feed: Vec<Box<dyn Summary>> = vec![Box::new(article), Box::new(tweet)];
-    print_feed(&feed);
-}
-```
-
-**Key takeaway**: `&impl Summary` plays the role of a Python `Protocol` parameter, and `Vec<Box<dyn Summary>>` that of a `list[Summary]`. In both cases a type without the trait is a compile error, not a runtime `AttributeError`.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch12` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `traits-and-generics 1` | Define and implement a trait | gentle |
+| `traits-and-generics 2` | Default methods | gentle |
+| `traits-and-generics 3` | `Display` and `derive` | easy |
+| `traits-and-generics 4` | Generic functions with bounds | medium |
+| `traits-and-generics 5` | `Box<dyn Trait>` | medium |

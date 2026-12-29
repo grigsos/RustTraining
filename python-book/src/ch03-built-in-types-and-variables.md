@@ -420,77 +420,15 @@ println!("{}", u8::try_from(big).is_err());   // true — an error you can handl
 > 📌 **See also**: [Ch. 13 — From and Into Traits](ch13-from-and-into-traits.md) explains conversions in full, and
 > [Ch. 10 — Error Handling](ch10-error-handling.md) shows what to do with the error from `try_from`.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: Temperature Converter</strong> (click to expand)</summary>
-
-**Challenge**: Write a function `celsius_to_fahrenheit(c: f64) -> f64` and a function `classify(temp_f: f64) -> &'static str` that returns "cold", "mild", or "hot" based on thresholds. Print the result for 0, 20, and 35 degrees Celsius. Formatting works much like an f-string: `println!("{c:.1}")` prints `c` with one decimal ([Ch. 4](ch04-strings-and-printing.md) has the rest).
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn celsius_to_fahrenheit(c: f64) -> f64 {
-    c * 9.0 / 5.0 + 32.0
-}
-
-// &'static str = text that is baked into the program, like these three literals
-fn classify(temp_f: f64) -> &'static str {
-    if temp_f < 50.0 { "cold" }
-    else if temp_f < 77.0 { "mild" }
-    else { "hot" }
-}
-
-fn main() {
-    for c in [0.0, 20.0, 35.0] {
-        let f = celsius_to_fahrenheit(c);
-        println!("{c:.1}°C = {f:.1}°F — {}", classify(f));
-    }
-}
-// 0.0°C = 32.0°F — cold
-// 20.0°C = 68.0°F — mild
-// 35.0°C = 95.0°F — hot
-```
-
-**Key takeaway**: Rust has no implicit int→float, so you write `9.0`, not `9`. `for c in [...]` works just like Python (for `range(n)` you write `0..n`), and `if/else` blocks are expressions.
-
-</details>
-</details>
-
-<details>
-<summary><strong>🏋️ Exercise: Safe Scores</strong> (click to expand)</summary>
-
-**Challenge**: A game stores each score in a `u8`.
-
-1. Write `add_points(score: u8, points: u8) -> u8`. A score that gets too high stays at 255.
-2. Write `average(a: u8, b: u8) -> f64`. The average of 200 and 101 must be 150.5. Watch out for two traps: the sum, and the division.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn add_points(score: u8, points: u8) -> u8 {
-    score.saturating_add(points)
-}
-
-fn average(a: u8, b: u8) -> f64 {
-    // Convert first: `a + b` would overflow a u8, and `/ 2` would drop the .5
-    (f64::from(a) + f64::from(b)) / 2.0
-}
-
-fn main() {
-    println!("{}", add_points(100, 50));   // 150
-    println!("{}", add_points(250, 50));   // 255
-    println!("{}", average(200, 101));     // 150.5
-}
-```
-
-**Key takeaway**: Convert **before** you calculate. `f64::from(a + b)` is too late: the sum has already overflowed.
-
-</details>
-</details>
-
 ***
+
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch03` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `basics 2` | `let`, `mut`, shadowing | gentle |
+| `basics 3` | Integers and floats | easy |
+| `types-and-strings 1` | Numbers and casts | gentle |
+| `types-and-strings 2` | Overflow helpers | gentle |

@@ -353,38 +353,20 @@ let (lo, hi) = min_max(&[3, 1, 4, 1, 5]);
 
 > 📌 **See also**: [Ch. 7 — Structs and Methods](ch07-structs-and-methods.md) covers methods, and what Python's `self` turns into.
 
----
-
-## Exercises
-
-<details>
-<summary><strong>🏋️ Exercise: FizzBuzz with Expressions</strong> (click to expand)</summary>
-
-**Challenge**: Write FizzBuzz for 1..=30 using Rust's expression-based `match`. Each number should print "Fizz", "Buzz", "FizzBuzz", or the number. Use `match (n % 3, n % 5)` as the expression.
-
-**Hint**: You can match both numbers of the pair at once, and `_` means "anything". The first arm is `(0, 0) => String::from("FizzBuzz"),`.
-
-<details>
-<summary>🔑 Solution</summary>
-
-```rust
-fn main() {
-    for n in 1..=30 {
-        let result = match (n % 3, n % 5) {
-            (0, 0) => String::from("FizzBuzz"),
-            (0, _) => String::from("Fizz"),
-            (_, 0) => String::from("Buzz"),
-            _ => n.to_string(),
-        };
-        println!("{result}");
-    }
-}
-```
-
-**Key takeaway**: `match` is an expression that returns a value — no need for `if/elif/else` chains. The `_` wildcard works like Python's `case _:`.
-
-</details>
-</details>
-
 ***
 
+## Practice
+
+Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch05` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+
+| Exercise | What you practise | Level |
+|----------|-------------------|-------|
+| `basics 4` | `bool` and `if` | easy |
+| `control-flow 1` | `if` as an expression | gentle |
+| `control-flow 2` | `for` over ranges, `while` | gentle |
+| `control-flow 3` | `loop` with `break value`, blocks | easy |
+| `control-flow 4` | `match` on integers and tuples | easy |
+| `control-flow 5` | Labelled `break` | medium |
+| `basics 5` | Coffee shop receipt (everything) | medium |
+
+> **End of Part I.** Did you skip an exercise of Ch. 2–5? This is a good moment to go back to it.
