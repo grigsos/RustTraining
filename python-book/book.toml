@@ -7,8 +7,11 @@ src = "src"
 [build]
 build-dir = "book"
 
+[rust]
+edition = "2024"
+
 [output.html]
-git-repository-url = "https://github.com/microsoft/RustTraining"
+git-repository-url = "https://github.com/grigsos/RustTraining"
 default-theme = "light"
 preferred-dark-theme = "ayu"
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
@@ -19,3 +22,20 @@ command = "mdbook-mermaid"
 [output.html.playground]
 editable = true
 line-numbers = true
+
+# Old chapter addresses keep working.
+[output.html.redirect]
+"/ch04-control-flow.html" = "ch05-control-flow.html"
+"/ch05-data-structures-and-collections.html" = "ch09-data-structures-and-collections.html"
+"/ch06-enums-and-pattern-matching.html" = "ch08-enums-and-pattern-matching.html"
+"/ch07-ownership-and-borrowing.html" = "ch06-ownership-and-borrowing.html"
+"/ch08-crates-and-modules.html" = "ch11-crates-and-modules.html"
+"/ch09-error-handling.html" = "ch10-error-handling.html"
+"/ch10-traits-and-generics.html" = "ch12-traits-and-generics.html"
+"/ch11-from-and-into-traits.html" = "ch13-from-and-into-traits.html"
+"/ch12-closures-and-iterators.html" = "ch14-closures-and-iterators.html"
+"/ch13-concurrency.html" = "ch17-concurrency.html"
+"/ch14-unsafe-rust-and-ffi.html" = "ch19-unsafe-rust-and-ffi.html"
+"/ch15-migration-patterns.html" = "ch20-migration-patterns.html"
+"/ch16-best-practices.html" = "ch21-best-practices.html"
+"/ch17-capstone-project.html" = "ch22-capstone-project.html"

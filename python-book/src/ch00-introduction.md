@@ -59,87 +59,87 @@ systems language with compile-time memory safety.
 #### 3. Built-in Types and Variables 🟢
 - [Variables and Mutability](ch03-built-in-types-and-variables.md#variables-and-mutability)
 - [Primitive Types Comparison](ch03-built-in-types-and-variables.md#primitive-types-comparison)
-- [String Types: String vs &str](ch03-built-in-types-and-variables.md#string-types-string-vs-str)
+- [String Types: String vs &str](ch04-strings-and-printing.md#string-types-string-vs-str)
 
 #### 4. Control Flow 🟢
-- [Conditional Statements](ch04-control-flow.md#conditional-statements)
-- [Loops and Iteration](ch04-control-flow.md#loops-and-iteration)
-- [Expression Blocks](ch04-control-flow.md#expression-blocks)
-- [Functions and Type Signatures](ch04-control-flow.md#functions-and-type-signatures)
+- [Conditional Statements](ch05-control-flow.md#conditional-statements)
+- [Loops and Iteration](ch05-control-flow.md#loops-and-iteration)
+- [Expression Blocks](ch05-control-flow.md#expression-blocks)
+- [Functions and Type Signatures](ch05-control-flow.md#functions-and-type-signatures)
 
 #### 5. Data Structures and Collections 🟢
-- [Tuples, Arrays, Slices](ch05-data-structures-and-collections.md#tuples-and-destructuring)
-- [Structs vs Classes](ch05-data-structures-and-collections.md#structs-vs-classes)
-- [Vec vs list, HashMap vs dict](ch05-data-structures-and-collections.md#vec-vs-list)
+- [Tuples, Arrays, Slices](ch09-data-structures-and-collections.md#tuples-and-destructuring)
+- [Structs vs Classes](ch09-data-structures-and-collections.md#structs-vs-classes)
+- [Vec vs list, HashMap vs dict](ch09-data-structures-and-collections.md#vec-vs-list)
 
 #### 6. Enums and Pattern Matching 🟡
-- [Algebraic Data Types vs Union Types](ch06-enums-and-pattern-matching.md#algebraic-data-types-vs-union-types)
-- [Exhaustive Pattern Matching](ch06-enums-and-pattern-matching.md#exhaustive-pattern-matching)
-- [Option for None Safety](ch06-enums-and-pattern-matching.md#option-for-none-safety)
+- [Algebraic Data Types vs Union Types](ch08-enums-and-pattern-matching.md#algebraic-data-types-vs-union-types)
+- [Exhaustive Pattern Matching](ch08-enums-and-pattern-matching.md#exhaustive-pattern-matching)
+- [Option for None Safety](ch08-enums-and-pattern-matching.md#option-for-none-safety)
 
 ### Part II — Core Concepts
 
 #### 7. Ownership and Borrowing 🟡
-- [Understanding Ownership](ch07-ownership-and-borrowing.md#understanding-ownership)
-- [Move Semantics vs Reference Counting](ch07-ownership-and-borrowing.md#move-semantics-vs-reference-counting)
-- [Borrowing and Lifetimes](ch07-ownership-and-borrowing.md#borrowing-and-lifetimes)
-- [Smart Pointers](ch07-ownership-and-borrowing.md#smart-pointers)
+- [Understanding Ownership](ch06-ownership-and-borrowing.md#understanding-ownership)
+- [Move Semantics vs Reference Counting](ch06-ownership-and-borrowing.md#move-semantics-vs-reference-counting)
+- [Borrowing and Lifetimes](ch06-ownership-and-borrowing.md#borrowing-and-lifetimes)
+- [Smart Pointers](ch06-ownership-and-borrowing.md#smart-pointers)
 
 #### 8. Crates and Modules 🟢
-- [Rust Modules vs Python Packages](ch08-crates-and-modules.md#rust-modules-vs-python-packages)
-- [Crates vs PyPI Packages](ch08-crates-and-modules.md#crates-vs-pypi-packages)
+- [Rust Modules vs Python Packages](ch11-crates-and-modules.md#rust-modules-vs-python-packages)
+- [Crates vs PyPI Packages](ch11-crates-and-modules.md#crates-vs-pypi-packages)
 
 #### 9. Error Handling 🟡
-- [Exceptions vs Result](ch09-error-handling.md#exceptions-vs-result)
-- [The ? Operator](ch09-error-handling.md#the--operator)
-- [Custom Error Types with thiserror](ch09-error-handling.md#custom-error-types-with-thiserror)
+- [Exceptions vs Result](ch10-error-handling.md#exceptions-vs-result)
+- [The ? Operator](ch10-error-handling.md#the--operator)
+- [Custom Error Types with thiserror](ch10-error-handling.md#custom-error-types-with-thiserror)
 
 #### 10. Traits and Generics 🟡
-- [Traits vs Duck Typing](ch10-traits-and-generics.md#traits-vs-duck-typing)
-- [Protocols (PEP 544) vs Traits](ch10-traits-and-generics.md#protocols-pep-544-vs-traits)
-- [Generic Constraints](ch10-traits-and-generics.md#generic-constraints)
+- [Traits vs Duck Typing](ch12-traits-and-generics.md#traits-vs-duck-typing)
+- [Protocols (PEP 544) vs Traits](ch12-traits-and-generics.md#protocols-pep-544-vs-traits)
+- [Generic Constraints](ch12-traits-and-generics.md#generic-constraints)
 
 #### 11. From and Into Traits 🟡
-- [Type Conversions in Rust](ch11-from-and-into-traits.md#type-conversions-in-rust)
-- [From, Into, TryFrom](ch11-from-and-into-traits.md#rust-frominto)
-- [String Conversion Patterns](ch11-from-and-into-traits.md#string-conversions)
+- [Type Conversions in Rust](ch13-from-and-into-traits.md#type-conversions-in-rust)
+- [From, Into, TryFrom](ch13-from-and-into-traits.md#rust-frominto)
+- [String Conversion Patterns](ch13-from-and-into-traits.md#string-conversions)
 
 #### 12. Closures and Iterators 🟡
-- [Closures vs Lambdas](ch12-closures-and-iterators.md#rust-closures-vs-python-lambdas)
-- [Iterators vs Generators](ch12-closures-and-iterators.md#iterators-vs-generators)
-- [Macros: Code That Writes Code](ch12-closures-and-iterators.md#why-macros-exist-in-rust)
+- [Closures vs Lambdas](ch14-closures-and-iterators.md#rust-closures-vs-python-lambdas)
+- [Iterators vs Generators](ch14-closures-and-iterators.md#iterators-vs-generators)
+- [Macros: Code That Writes Code](ch14-closures-and-iterators.md#why-macros-exist-in-rust)
 
 ### Part III — Advanced Topics & Migration
 
 #### 13. Concurrency 🔴
-- [No GIL: True Parallelism](ch13-concurrency.md#no-gil-true-parallelism)
-- [Thread Safety: Type System Guarantees](ch13-concurrency.md#thread-safety-type-system-guarantees)
-- [async/await Comparison](ch13-concurrency.md#asyncawait-comparison)
+- [No GIL: True Parallelism](ch17-concurrency.md#no-gil-true-parallelism)
+- [Thread Safety: Type System Guarantees](ch17-concurrency.md#thread-safety-type-system-guarantees)
+- [async/await Comparison](ch17-concurrency.md#asyncawait-comparison)
 
 #### 14. Unsafe Rust, FFI, and Testing 🔴
-- [When and Why to Use Unsafe](ch14-unsafe-rust-and-ffi.md#when-and-why-to-use-unsafe)
-- [PyO3: Rust Extensions for Python](ch14-unsafe-rust-and-ffi.md#pyo3-rust-extensions-for-python)
-- [Unit Tests vs pytest](ch14-unsafe-rust-and-ffi.md#unit-tests-vs-pytest)
+- [When and Why to Use Unsafe](ch19-unsafe-rust-and-ffi.md#when-and-why-to-use-unsafe)
+- [PyO3: Rust Extensions for Python](ch19-unsafe-rust-and-ffi.md#pyo3-rust-extensions-for-python)
+- [Unit Tests vs pytest](ch19-unsafe-rust-and-ffi.md#unit-tests-vs-pytest)
 
 #### 15. Migration Patterns 🟡
-- [Common Python Patterns in Rust](ch15-migration-patterns.md#common-python-patterns-in-rust)
-- [Essential Crates for Python Developers](ch08-crates-and-modules.md#essential-crates-for-python-developers)
-- [Incremental Adoption Strategy](ch15-migration-patterns.md#incremental-adoption-strategy)
+- [Common Python Patterns in Rust](ch20-migration-patterns.md#common-python-patterns-in-rust)
+- [Essential Crates for Python Developers](ch11-crates-and-modules.md#essential-crates-for-python-developers)
+- [Incremental Adoption Strategy](ch20-migration-patterns.md#incremental-adoption-strategy)
 
 #### 16. Best Practices 🟡
-- [Idiomatic Rust for Python Developers](ch16-best-practices.md#idiomatic-rust-for-python-developers)
-- [Common Pitfalls and Solutions](ch16-best-practices.md#common-pitfalls-and-solutions)
-- [Python→Rust Rosetta Stone](ch16-best-practices.md#rosetta-stone-python-to-rust)
-- [Learning Path and Resources](ch16-best-practices.md#learning-path-and-resources)
+- [Idiomatic Rust for Python Developers](ch21-best-practices.md#idiomatic-rust-for-python-developers)
+- [Common Pitfalls and Solutions](ch21-best-practices.md#common-pitfalls-and-solutions)
+- [Python→Rust Rosetta Stone](ch21-best-practices.md#rosetta-stone-python-to-rust)
+- [Learning Path and Resources](ch21-best-practices.md#learning-path-and-resources)
 
 ---
 
 ### Part IV — Capstone
 
 #### 17. Capstone Project: CLI Task Manager 🔴
-- [The Project: `rustdo`](ch17-capstone-project.md#the-project-rustdo)
-- [Data Model, Storage, Commands, Business Logic](ch17-capstone-project.md#step-1-define-the-data-model-ch-3-6-10-11)
-- [Tests and Stretch Goals](ch17-capstone-project.md#step-7-tests-ch-14)
+- [The Project: `rustdo`](ch22-capstone-project.md#the-project-rustdo)
+- [Data Model, Storage, Commands, Business Logic](ch22-capstone-project.md#step-1-define-the-data-model-ch-3-6-10-11)
+- [Tests and Stretch Goals](ch22-capstone-project.md#step-7-tests-ch-14)
 
 ***
 

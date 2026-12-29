@@ -329,7 +329,7 @@ flowchart TB
 
 > **Python equivalent**: Python *always* uses dynamic dispatch (`getattr` at runtime). Rust defaults to static dispatch (monomorphization — the compiler generates specialized code for each concrete type). Use `dyn Trait` only when you need runtime polymorphism.
 >
-> 📌 **See also**: [Ch. 11 — From/Into Traits](ch11-from-and-into-traits.md) covers the conversion traits (`From`, `Into`, `TryFrom`) in depth.
+> 📌 **See also**: [Ch. 13 — From/Into Traits](ch13-from-and-into-traits.md) covers the conversion traits (`From`, `Into`, `TryFrom`) in depth.
 
 ### Associated Types
 

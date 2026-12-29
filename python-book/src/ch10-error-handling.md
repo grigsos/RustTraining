@@ -186,7 +186,7 @@ flowchart TD
 
 > Each `?` is an exit point — unlike Python's try/except where you can't see which line might throw without reading the docs.
 >
-> 📌 **See also**: [Ch. 15 — Migration Patterns](ch15-migration-patterns.md) covers translating Python try/except patterns to Rust in real codebases.
+> 📌 **See also**: [Ch. 20 — Migration Patterns](ch20-migration-patterns.md) covers translating Python try/except patterns to Rust in real codebases.
 
 ***
 

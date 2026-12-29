@@ -1,7 +1,9 @@
-# Proposed outline (level 5) - NOT APPROVED YET
+# Outline (level 5) - approved 2026-12-29
+
+Part I is rewritten first and read by the owner before the other parts start.
 
 Based on 17 independent chapter audits: 297 findings (140 wrong, 35 outdated, 122 improvements).
-The book goes from 17 chapters to 25 shorter ones plus an appendix. "Was" is the old chapter.
+The book goes from 17 chapters to 22 shorter core chapters, 2 optional ones and an appendix. "Was" is the old chapter.
 
 | New | Title | Was | Main change |
 |---|---|---|---|
@@ -24,19 +26,21 @@ The book goes from 17 chapters to 25 shorter ones plus an appendix. "Was" is the
 | 14 | Closures and Iterators | 12 | Chains before hand-written iterators; capture rules corrected |
 | 15 | Lifetimes and Smart Pointers | 7 (split) | Box, Rc, RefCell, Weak, once traits are known |
 | 16 | Testing | 14 (split) | For people who know pytest |
-| 17 | Macros | 12 (split) | Compared with decorators |
 | | **Part IV - Concurrency** | | |
-| 18 | Threads | 13 | Scoped threads first; false Send/Sync claims fixed |
-| 19 | Async/Await | 13 (split) | Futures and runtimes explained; TaskGroup and JoinSet; own exercise |
+| 17 | Threads | 13 | Scoped threads first; false Send/Sync claims fixed |
+| 18 | Async/Await | 13 (split) | Futures and runtimes explained; TaskGroup and JoinSet; own exercise |
 | | **Part V - Rust and Python Together** | | |
-| 20 | PyO3: Rust Inside Python | 14 | Builds on PyO3 0.30; unsafe becomes the closing section |
-| 21 | Python Patterns in Rust | 15 | Adds class to struct, try/except to Result |
-| 22 | Migrating a Python Project | 15 (split) | A case study that really builds, with honest numbers |
-| 23 | Best Practices | 16 | Benchmarks rerun; memory table corrected |
+| 19 | PyO3: Rust Inside Python | 14 | Builds on PyO3 0.30; unsafe becomes the closing section |
+| 20 | Idiomatic Rust for Python Developers | 15, 16 (merged) | Python patterns and best practices in one place; benchmarks rerun; memory table corrected |
+| 21 | Migrating a Python Project | 15 (split) | A case study that really builds, with honest numbers |
 | | **Part VI - Build Something** | | |
-| 24 | Capstone: CLI Task Manager | 17 | Built in runnable slices |
-| 25 | Optional: Python Without the GIL | new | Short, for the curious |
+| 22 | Capstone: CLI Task Manager | 17 | Built in runnable slices |
+| | **Optional** | | |
+| 23 | Writing Your Own Macros | 12 (split) | Compared with decorators |
+| 24 | Python Without the GIL | new | Short, for the curious |
 | A | Appendix: Rosetta Stone and Keywords | 2, 16 | Look-up pages |
+
+Findings files use the OLD chapter numbers and the line numbers of commit 26145f0.
 
 ## Rules for the rewrite
 - Same voice and layout (STYLE.md). Existing good explanations stay.

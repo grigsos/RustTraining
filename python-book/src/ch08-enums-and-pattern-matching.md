@@ -126,7 +126,7 @@ flowchart TD
 
 > **Memory insight**: Rust enums are "tagged unions" — the compiler stores a discriminant tag + enough space for the largest variant. Python's equivalent (`Union[str, dict, None]`) has no compact representation.
 >
-> 📌 **See also**: [Ch. 9 — Error Handling](ch09-error-handling.md) uses enums extensively — `Result<T, E>` and `Option<T>` are just enums with `match`.
+> 📌 **See also**: [Ch. 10 — Error Handling](ch10-error-handling.md) uses enums extensively — `Result<T, E>` and `Option<T>` are just enums with `match`.
 
 ```rust
 fn process(msg: &Message) {

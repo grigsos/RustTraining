@@ -303,7 +303,7 @@ let cell = RefCell::new(42);
 > the overhead of reference counting. For graph-like structures with cycles, use `Weak<T>`
 > to break reference loops — unlike Python, Rust's `Rc` has no cycle collector.
 
-> 📌 **See also**: [Ch. 13 — Concurrency](ch13-concurrency.md) covers `Arc<Mutex<T>>` for multi-threaded shared state.
+> 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) covers `Arc<Mutex<T>>` for multi-threaded shared state.
 
 ---
 

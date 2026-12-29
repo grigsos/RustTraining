@@ -28,7 +28,7 @@ gantt
 
 > **Key insight**: Python threads run sequentially for CPU work (GIL serializes them). Rust threads run truly in parallel — 4 threads = ~4x speedup.
 >
-> 📌 **Prerequisite**: Make sure you're comfortable with [Ch. 7 — Ownership and Borrowing](ch07-ownership-and-borrowing.md) before tackling this chapter. `Arc`, `Mutex`, and move closures all build on ownership concepts.
+> 📌 **Prerequisite**: Make sure you're comfortable with [Ch. 6 — Ownership and Borrowing](ch06-ownership-and-borrowing.md) before tackling this chapter. `Arc`, `Mutex`, and move closures all build on ownership concepts.
 
 ### Python's GIL Problem
 ```python

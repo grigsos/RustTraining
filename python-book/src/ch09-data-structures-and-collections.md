@@ -205,7 +205,7 @@ flowchart LR
 
 > **Memory insight**: A Python `Rectangle` object has a 56-byte header + separate heap-allocated float objects. A Rust `Rectangle` is exactly 16 bytes on the stack — no indirection, no GC pressure.
 >
-> 📌 **See also**: [Ch. 10 — Traits and Generics](ch10-traits-and-generics.md) covers implementing traits like `Display`, `Debug`, and operator overloading for your structs.
+> 📌 **See also**: [Ch. 12 — Traits and Generics](ch12-traits-and-generics.md) covers implementing traits like `Display`, `Debug`, and operator overloading for your structs.
 
 ### Key Mapping: Python Dunder Methods → Rust Traits
 

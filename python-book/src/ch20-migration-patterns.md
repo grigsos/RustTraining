@@ -266,7 +266,7 @@ flowchart TB
     style G fill:#c3e6cb
 ```
 
-> 📌 **See also**: [Ch. 14 — Unsafe Rust and FFI](ch14-unsafe-rust-and-ffi.md) covers the low-level FFI details needed for PyO3 bindings.
+> 📌 **See also**: [Ch. 19 — Unsafe Rust and FFI](ch19-unsafe-rust-and-ffi.md) covers the low-level FFI details needed for PyO3 bindings.
 
 ### Step 1: Identify Hotspots
 

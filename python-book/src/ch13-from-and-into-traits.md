@@ -268,7 +268,7 @@ fn main() {
 
 > **Key insight**: Each `?` is a visible exit point. In Python, any line inside `try` could be the one that throws — in Rust, only lines ending with `?` can fail.
 >
-> 📌 **See also**: [Ch. 9 — Error Handling](ch09-error-handling.md) covers `Result`, `?`, and custom error types with `thiserror` in depth.
+> 📌 **See also**: [Ch. 10 — Error Handling](ch10-error-handling.md) covers `Result`, `?`, and custom error types with `thiserror` in depth.
 
 ---
 

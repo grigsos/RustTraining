@@ -1,0 +1,25 @@
+# Crates that the book's Rust snippets may use. Only for `tools/check_book.sh`.
+[package]
+name = "snippet-deps"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+csv = "1"
+dirs = "7"
+futures = "0.3"
+pyo3 = "0.30"
+rayon = "1"
+reqwest = { version = "0.13", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+
+[lints.cargo]
+unused_dependencies = "allow"
