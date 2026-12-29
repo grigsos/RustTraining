@@ -249,6 +249,10 @@ pub fn two_prices() -> (i32, i32) {
 | Good for | Small details, edge cases | Using your crate as a customer would |
 | `#[cfg(test)]` | Yes | Not needed |
 
+> **💡 Tip**: Shared helpers go in `tests/common/mod.rs`, not `tests/common.rs`. Cargo treats every file directly in `tests/` as a separate test program.
+
+<!-- -->
+
 > **⚠️ Watch out**: Tests in `tests/` can only import a *library*. If your project has only a `main.rs`, move the logic to `src/lib.rs`
 > and keep `main.rs` small.
 
@@ -257,8 +261,7 @@ pub fn two_prices() -> (i32, i32) {
 ## Fixtures: Helper Functions and Drop
 
 A pytest fixture does two jobs: it prepares something, and it cleans up after `yield`.
-In Rust, a normal function prepares, and `Drop` cleans up. `Drop` is a trait with one method, `drop()`.
-Rust calls it when a value goes out of scope, a bit like `__exit__` without the `with`.
+In Rust, a normal function prepares, and `Drop` ([Ch. 15](ch15-lifetimes-and-smart-pointers.md)) cleans up when the value goes out of scope.
 
 ```python
 # Python — test_files.py

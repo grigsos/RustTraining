@@ -228,7 +228,7 @@ fn sum_file(path: &str) -> PyResult<i64> {
 # fn main() {}
 ```
 
-Add both names to the `use super::{...}` line in `_core` and to `__init__.py`. Then:
+In `_core`, change the export line to `use super::{fibonacci, primes_up_to, sum_file};`, and add both names to `__init__.py`. Then:
 
 ```python
 # Python — nothing shows that this is Rust
@@ -316,7 +316,7 @@ impl Counter {
 ```
 
 ```python
-# Python — use it like any class
+# Python — use it like any class (after you export Counter from _core and __init__.py)
 from my_extension import Counter
 
 counter = Counter(5)
@@ -361,7 +361,7 @@ fn count_primes(py: Python<'_>, n: usize) -> usize {    // PyO3 fills in py; cal
 # fn main() {}
 ```
 
-Now ordinary Python threads run your Rust code in parallel:
+Export it as before. Now ordinary Python threads run your Rust code in parallel:
 
 ```python
 # Python — threads that really help
@@ -421,7 +421,7 @@ but I promise it's correct." Ordinary Python has no equivalent. `ctypes` comes c
 
 ### What unsafe Allows
 
-An `unsafe` block lets you do five things that safe Rust forbids:
+The `unsafe` keyword lets you do five things that safe Rust forbids:
 
 1. Dereference raw pointers
 2. Call `unsafe` functions, including C functions
@@ -528,7 +528,7 @@ use pyo3::prelude::*;
 fn moving_average(py: Python<'_>, values: Vec<f64>, window: usize) -> PyResult<Vec<f64>> {
     if window == 0 || window > values.len() {
         return Err(PyValueError::new_err(format!(
-            "window must be between 1 and {}, got {window}",
+            "window must be at least 1 and at most the number of values ({}), got {window}",
             values.len()
         )));
     }
