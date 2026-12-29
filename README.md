@@ -1,5 +1,11 @@
 <div style="background-color: #d9d9d9; padding: 16px; border-radius: 6px; color: #000000;">
 
+**Unofficial, modified version** This is a personal fork of [microsoft/RustTraining](https://github.com/microsoft/RustTraining). It contains only the Python book, which is being updated for newer Python and Rust versions. The other six books were removed. It is not affiliated with, sponsored by, or endorsed by Microsoft. For the original material, see the [upstream site](https://microsoft.github.io/RustTraining/).
+
+</div>
+
+<div style="background-color: #d9d9d9; padding: 16px; border-radius: 6px; color: #000000;">
+
 **License** This project is dual-licensed under the [MIT License](LICENSE) and [Creative Commons Attribution 4.0 International (CC-BY-4.0)](LICENSE-DOCS).
 
 </div>
@@ -10,13 +16,13 @@
 
 </div>
 
-# Rust Training Books
+# Rust for Python Programmers
 
-Seven training courses covering Rust from different programming backgrounds, plus deep-dives on async, advanced patterns, and engineering practices.
+A training course that teaches Rust to Python developers.
 
 This material combines original content with ideas and examples inspired by some of the best resources in the Rust ecosystem. The goal is to present an in-depth, technically accurate curriculum that weaves together knowledge scattered across books, blogs, conference talks, and video series into a cohesive, pedagogically structured experience.
 
-> **Disclaimer:** These books are training material, not an authoritative reference. While we strive for accuracy, always verify critical details against the [official Rust documentation](https://doc.rust-lang.org/) and the [Rust Reference](https://doc.rust-lang.org/reference/).
+> **Disclaimer:** This book is training material, not an authoritative reference. While we strive for accuracy, always verify critical details against the [official Rust documentation](https://doc.rust-lang.org/) and the [Rust Reference](https://doc.rust-lang.org/reference/).
 
 ### Inspirations & Acknowledgments
 
@@ -34,33 +40,11 @@ This material combines original content with ideas and examples inspired by some
 
 ## 📖 Start Reading
 
-Pick the book that matches your background. Books are grouped by complexity so you can chart a learning path:
+The chapters are in [`python-book/src`](python-book/src/SUMMARY.md). They include Mermaid diagrams, editable Rust playgrounds, and exercises.
 
-| Level | Description |
-|-------|-------------|
-| 🟢 **Bridge** | Learn Rust coming from another language — start here |
-| 🔵 **Deep Dive** | Focused exploration of a major Rust subsystem |
-| 🟡 **Advanced** | Patterns and techniques for experienced Rustaceans |
-| 🟣 **Expert** | Cutting-edge type-level and correctness techniques |
-| 🟤 **Practices** | Engineering, tooling, and production readiness |
-
-| Book | Level | Who it's for |
-|------|-------|-------------|
-| [**Rust for C/C++ Programmers**](https://microsoft.github.io/RustTraining/c-cpp-book/) | 🟢 Bridge | Move semantics, RAII, FFI, embedded, no_std |
-| [**Rust for C# Programmers**](https://microsoft.github.io/RustTraining/csharp-book/) | 🟢 Bridge | Swift / C# / Java → ownership & type system |
-| [**Rust for Python Programmers**](https://microsoft.github.io/RustTraining/python-book/) | 🟢 Bridge | Dynamic → static typing, GIL-free concurrency |
-| [**Async Rust**](https://microsoft.github.io/RustTraining/async-book/) | 🔵 Deep Dive | Tokio, streams, cancellation safety |
-| [**Rust Patterns**](https://microsoft.github.io/RustTraining/rust-patterns-book/) | 🟡 Advanced | Pin, allocators, lock-free structures, unsafe |
-| [**Type-Driven Correctness**](https://microsoft.github.io/RustTraining/type-driven-correctness-book/) | 🟣 Expert | Type-state, phantom types, capability tokens |
-| [**Rust Engineering Practices**](https://microsoft.github.io/RustTraining/engineering-book/) | 🟤 Practices | Build scripts, cross-compilation, CI/CD, Miri |
-
-Each book has 15–16 chapters with Mermaid diagrams, editable Rust playgrounds, exercises, and full-text search.
-
-> **Tip:** Browse the rendered books with sidebar navigation and search at the [GitHub Pages site](https://microsoft.github.io/RustTraining/).
->
 > **Local preview:** For offline reading or while contributing ([install Rust](https://rustup.rs/) first):
 > ```
-> git clone https://github.com/microsoft/RustTraining.git
+> git clone https://github.com/grigsos/RustTraining.git
 > cd RustTraining
 > cargo install mdbook mdbook-mermaid
 > cargo xtask serve    # http://localhost:3000
@@ -71,7 +55,7 @@ Each book has 15–16 chapters with Mermaid diagrams, editable Rust playgrounds,
 ## 🔧 For Maintainers
 
 <details>
-<summary>Building, serving, and editing the books locally</summary>
+<summary>Building, serving, and editing the book locally</summary>
 
 ### Prerequisites
 
@@ -84,23 +68,23 @@ cargo install mdbook@0.4.52 mdbook-mermaid@0.14.0
 ### Clone the repo
 
 ```bash
-git clone https://github.com/microsoft/RustTraining.git
+git clone https://github.com/grigsos/RustTraining.git
 cd RustTraining
 ```
 
 ### Build & serve
 
 ```bash
-cargo xtask build               # Build all books into site/ (local preview)
+cargo xtask build               # Build the book into site/ (local preview)
 cargo xtask serve               # Build and serve at http://localhost:3000
-cargo xtask deploy              # Build all books into docs/ (for GitHub Pages)
+cargo xtask deploy              # Build the book into docs/ (for GitHub Pages)
 cargo xtask clean               # Remove site/ and docs/
 ```
 
-To build or serve a single book:
+To serve the book directly with mdBook:
 
 ```bash
-cd c-cpp-book && mdbook serve --open    # http://localhost:3000
+cd python-book && mdbook serve --open    # http://localhost:3000
 ```
 
 ### Deployment

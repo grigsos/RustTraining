@@ -8,46 +8,10 @@ use std::process::Command;
 /// (slug, title, description, category)
 const BOOKS: &[(&str, &str, &str, &str)] = &[
     (
-        "c-cpp-book",
-        "Rust for C/C++ Programmers",
-        "Move semantics, RAII, FFI, embedded, no_std",
-        "bridge",
-    ),
-    (
-        "csharp-book",
-        "Rust for C# Programmers",
-        "Best for Swift / C# / Java developers",
-        "bridge",
-    ),
-    (
         "python-book",
         "Rust for Python Programmers",
         "Dynamic → static typing, GIL-free concurrency",
         "bridge",
-    ),
-    (
-        "async-book",
-        "Async Rust: From Futures to Production",
-        "Tokio, streams, cancellation safety",
-        "deep-dive",
-    ),
-    (
-        "rust-patterns-book",
-        "Rust Patterns",
-        "Pin, allocators, lock-free structures, unsafe",
-        "advanced",
-    ),
-    (
-        "type-driven-correctness-book",
-        "Type-Driven Correctness",
-        "Type-state, phantom types, capability tokens",
-        "expert",
-    ),
-    (
-        "engineering-book",
-        "Rust Engineering Practices",
-        "Build scripts, cross-compilation, coverage, CI/CD",
-        "practices",
     ),
 ];
 
