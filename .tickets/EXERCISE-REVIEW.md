@@ -1,7 +1,9 @@
 # Exercise review, as a Python developer new to Rust
 
 I solved 23 of the 79 exercises, in 11 of the 16 topics, starting from the starter, lesson and hints. I made typical Python mistakes on purpose first.
-I read every lesson, starter and test. Everything ran in a copy; the original folder is unchanged.
+I read every lesson, starter and test. I worked in a copy and changed nothing in the original folder.
+
+**Update, 29 December, 20:24:** someone else has already applied the "before the flight" changes below to the real folder, with their own wording in the main guide. I did not do that myself. I tested a copy of that state: all checks pass. They are committed as `ef24e1d`. The findings and line numbers below describe the exercises before those changes.
 
 ## The direct answer
 
@@ -70,13 +72,7 @@ The test messages are good too, such as "do not start from 0 degrees".
 
 ## Before the flight, in this order
 
-All of this is built and tested, as two patches in `/private/tmp/claude-501/s/454495988659/scratchpad/`.
-They touch no `src/exNN.rs`, test or answer file, so work already started is safe. That folder is temporary, so apply them today, from the repository root:
-
-    git apply /private/tmp/claude-501/s/454495988659/scratchpad/exercise-changes.patch
-    git apply /private/tmp/claude-501/s/454495988659/scratchpad/exercise-readme.patch
-
-The second one holds only item 3. The main guide was being edited while I worked, so if that patch no longer fits, copy the "How it works" section by hand from `changed/README.md` in that folder.
+All of this is built and tested, and it is now in the real folder (see the update at the top). It touches no `src/exNN.rs`, test or answer file.
 
 1. **Add a small script, `exercises/ex`.** It uses only bash and cargo, and never writes to exercise files.
    - `./ex basics 3` checks one exercise. `./ex basics 3 clock` runs only the tests that use `clock`.
@@ -91,12 +87,10 @@ The second one holds only item 3. The main guide was being edited while I worked
 6. **Add `exercises/.vscode/settings.json`,** which hides the answers from search and Cmd+P.
 
 How I tested it:
-- With both patches applied to a fresh copy, `check.sh` passes for all 16 topics.
+- `check.sh` passes for all 16 topics on a copy of the current folder.
 - `./ex` reports 0 done on untouched starters, and 79 of 79 when the answers are copied in.
 - It gave the right result with a broken neighbour file, an endless test, Ctrl+C and no network.
 - I could not try item 6 in the editor itself.
-
-Without the patch, these three facts help most: put `todo!()` back in any function that does not compile, `left` is yours, and answers are in `topics/<topic>/solutions/`.
 
 ## Later
 
