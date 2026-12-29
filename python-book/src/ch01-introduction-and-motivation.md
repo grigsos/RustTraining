@@ -1,31 +1,19 @@
-## Speaker Intro and General Approach
-
-- Speaker intro
-    - Principal Firmware Architect in Microsoft SCHIE (Silicon and Cloud Hardware Infrastructure Engineering) team
-    - Industry veteran with expertise in security, systems programming (firmware, operating systems, hypervisors), CPU and platform architecture, and C++ systems
-    - Started programming in Rust in 2017 (@AWS EC2), and have been in love with the language ever since
-- This course is intended to be as interactive as possible
-    - Assumption: You know Python and its ecosystem
-    - Examples deliberately map Python concepts to Rust equivalents
-    - **Please feel free to ask clarifying questions at any point of time**
-
----
-
 ## The Case for Rust for Python Developers
 
-> **What you'll learn:** Why Python developers are adopting Rust, real-world performance wins (Dropbox, Discord, Pydantic),
+> **What you'll learn:** Why Python developers are adopting Rust, what teams that switched report (Dropbox, Discord, Pydantic),
 > when Rust is the right choice vs staying with Python, and the core philosophical differences between the two languages.
 >
 > **Difficulty:** 🟢 Beginner
 
-### Performance: From Minutes to Milliseconds
+### Performance: Interpreted vs Compiled
 
 Python is famously slow for CPU-bound work. Rust provides C-level performance
-with a high-level feel.
+with a high-level feel. Both programs below do exactly the same work.
 
 ```python
-# Python — ~2 seconds for 10 million calls
+# Python — one million calls, run by the interpreter
 import time
+
 
 def fibonacci(n: int) -> int:
     if n <= 1:
@@ -36,47 +24,50 @@ def fibonacci(n: int) -> int:
     return b
 
 start = time.perf_counter()
-results = [fibonacci(n % 30) for n in range(10_000_000)]
+results = [fibonacci(n % 30) for n in range(1_000_000)]
 elapsed = time.perf_counter() - start
-print(f"Elapsed: {elapsed:.2f}s")  # ~2s on typical hardware
+print(f"Sum: {sum(results)}, elapsed: {elapsed:.4f}s")
 ```
 
 ```rust
-// Rust — ~0.07 seconds for the same 10 million calls
+// Rust — the same million calls, compiled to machine code
 use std::time::Instant;
 
 fn fibonacci(n: u64) -> u64 {
     if n <= 1 {
         return n;
     }
-    let (mut a, mut b) = (0u64, 1u64);
+    let (mut a, mut b) = (0, 1);
     for _ in 2..=n {
-        let temp = b;
-        b = a + b;
-        a = temp;
+        (a, b) = (b, a + b);
     }
     b
 }
 
 fn main() {
     let start = Instant::now();
-    let results: Vec<u64> = (0..10_000_000).map(|n| fibonacci(n % 30)).collect();
-    println!("Elapsed: {:.2?}", start.elapsed());  // ~0.07s
+    let results: Vec<u64> = (0..1_000_000).map(|n| fibonacci(n % 30)).collect();
+    let elapsed = start.elapsed();
+    let sum: u64 = results.iter().sum();
+    println!("Sum: {sum}, elapsed: {elapsed:.2?}");
 }
 ```
-> Note: Rust should be run in release mode (`cargo run --release`) for a fair performance comparison.
-> **Why the difference?** Python dispatches every `+` through a dictionary lookup,
-> unboxes integers from heap objects, and checks types at every operation. Rust compiles
-> `fibonacci` directly to a handful of x86 `add`/`mov` instructions — the same code a
-> C compiler would produce.
+
+> **Try it**: Run both and compare on your own machine. Use release mode for Rust
+> (`cargo run --release`); a plain `cargo run` skips the optimizations.
+>
+> **Why the difference?** CPython checks types while the program runs, and works with
+> integers as objects on the heap. Rust knows every type in advance, so `fibonacci`
+> compiles to plain machine instructions, much like the code a C compiler would produce.
 
 ### Memory Safety Without a Garbage Collector
 
-Python's reference-counting GC has known issues: circular references, unpredictable
-`__del__` timing, and memory fragmentation. Rust eliminates these at compile time.
+CPython frees most objects through reference counting, but objects that point at each other
+need a second mechanism, the cycle collector, and you don't control when it runs. Rust has no
+collector: memory is freed at a point you can see in the code.
 
 ```python
-# Python — circular reference that CPython's ref counter can't free
+# Python — circular reference that ref counting alone can't free
 class Node:
     def __init__(self, value):
         self.value = value
@@ -88,18 +79,18 @@ class Node:
         child.parent = self  # Circular reference!
 
 # These two nodes reference each other — ref count never reaches 0.
-# CPython's cycle detector will *eventually* clean them up,
-# but you can't control when, and it adds GC pause overhead.
+# CPython's cycle collector will *eventually* clean them up,
+# but it runs on its own schedule, and it costs some extra work.
 root = Node("root")
 child = Node("child")
 root.add_child(child)
 ```
 
 ```rust
-// Rust — ownership prevents circular references by design
+// Rust — each node owns its children, so this design cannot form a cycle
 struct Node {
     value: String,
-    children: Vec<Node>,  // Children are OWNED — no cycles possible
+    children: Vec<Node>,  // Children are OWNED by their parent
 }
 
 impl Node {
@@ -110,7 +101,7 @@ impl Node {
         }
     }
 
-    fn add_child(&mut self, child: Node) {
+    fn add_child(&mut self, child: Node) {  // `&mut self` = may change self, see Ch. 6
         self.children.push(child);  // Ownership transfers here
     }
 }
@@ -119,14 +110,16 @@ fn main() {
     let mut root = Node::new("root");
     let child = Node::new("child");
     root.add_child(child);
-    // When root is dropped, all children are dropped too.
-    // Deterministic, zero overhead, no GC.
-}
+    println!("{} has {} child: {}", root.value, root.children.len(), root.children[0].value);
+}   // root ends here, and all its children are freed with it. No GC.
 ```
 
 > **Key insight**: In Rust, the child doesn't hold a reference back to the parent.
 > If you truly need cross-references (like a graph), you use explicit mechanisms
 > like `Rc<RefCell<T>>` or indices — making the complexity visible and intentional.
+> Cycles built that way can still leak, but they are hard to create by accident.
+
+> 📌 **See also**: [Ch. 6 — Ownership and Borrowing](ch06-ownership-and-borrowing.md) explains who owns what, and why.
 
 ***
 
@@ -134,25 +127,37 @@ fn main() {
 
 ### 1. Runtime Type Errors
 
-The most common Python production bug: passing the wrong type to a function.
-Type hints help, but they aren't enforced.
+A classic Python production bug: passing the wrong type to a function.
+Type hints help, but they aren't enforced when the program runs.
 
 ```python
 # Python — type hints are suggestions, not rules
+import json
+
+
 def process_user(user_id: int, name: str) -> dict:
     return {"id": user_id, "name": name.upper()}
 
-# These all "work" at the call site — fail at runtime
-process_user("not-a-number", 42)        # TypeError: int has no .upper()
-process_user(None, "Alice")             # Silently stores None as id — bug hides until downstream code expects int
+# A type checker (ty, mypy) flags this line, but Python runs it anyway:
+print(process_user(None, "Alice"))      # Silently stores None as the id
 
-# Even with mypy, you can still bypass types:
-data = json.loads('{"id": "oops"}')     # Always returns Any
-process_user(data["id"], data["name"])  # mypy can't catch this
+# json.loads returns Any, so even the type checker can't catch this one:
+data = json.loads('{"id": "oops", "name": "Ann"}')
+print(process_user(data["id"], data["name"]))  # Silently stores "oops" as the id
+
+process_user("not-a-number", 42)        # 💥 AttributeError: 'int' object has no attribute 'upper'
 ```
 
 ```rust
-// Rust — the compiler catches all of these before the program runs
+// Rust — the compiler checks every call before the program runs
+use serde::Deserialize;  // serde is a library for reading JSON and other formats
+
+#[derive(Debug)]  // Lets us print a User with {:?}
+struct User {
+    id: i64,
+    name: String,
+}
+
 fn process_user(user_id: i64, name: &str) -> User {
     User {
         id: user_id,
@@ -160,110 +165,134 @@ fn process_user(user_id: i64, name: &str) -> User {
     }
 }
 
-// process_user("not-a-number", 42);     // ❌ Compile error: expected i64, found &str
-// process_user(None, "Alice");           // ❌ Compile error: expected i64, found Option
-// Extra arguments are always a compile error.
-
-// Deserializing JSON is type-safe too:
 #[derive(Deserialize)]
 struct UserInput {
-    id: i64,     // Must be a number in the JSON
+    id: i64,      // Must be a number in the JSON
     name: String, // Must be a string in the JSON
 }
-let input: UserInput = serde_json::from_str(json_str)?; // Returns Err if types mismatch
-process_user(input.id, &input.name); // ✅ Guaranteed correct types
+
+fn main() {
+    println!("{:?}", process_user(1, "Alice"));
+    // process_user(None, "Alice");         // ❌ Compile error: expected `i64`, found `Option<_>`
+    // process_user("not-a-number", "Bob"); // ❌ Compile error: expected `i64`, found `&str`
+
+    // JSON arrives while the program runs, so it is checked right where it enters:
+    let json = r#"{"id": "oops", "name": "Ann"}"#;
+    let input: Result<UserInput, _> = serde_json::from_str(json);
+    match input {
+        Ok(user) => println!("{:?}", process_user(user.id, &user.name)),
+        Err(e) => println!("Rejected: {e}"),  // ✅ This runs: "oops" is not a number
+    }
+}
 ```
 
 ### 2. None: The Billion Dollar Mistake (Python Edition)
 
-`None` can appear anywhere a value is expected. Python has no compile-time way
-to prevent `AttributeError: 'NoneType' object has no attribute ...`.
+`None` can appear anywhere a value is expected. A type checker can warn you, but Python itself
+does nothing to prevent `AttributeError: 'NoneType' object has no attribute ...`.
 
 ```python
-# Python — None sneaks in everywhere
+# Python — None sneaks in unless you remember to check
 def find_user(user_id: int) -> dict | None:
     users = {1: {"name": "Alice"}, 2: {"name": "Bob"}}
     return users.get(user_id)
 
-user = find_user(999)         # Returns None
-print(user["name"])           # 💥 TypeError: 'NoneType' object is not subscriptable
+user = find_user(999)        # Returns None
 
-# Even with Optional type hint, nothing enforces the check:
-from typing import Optional
-def get_name(user_id: int) -> Optional[str]:
-    return None
+# You can handle it...
+if user is None:
+    print("User not found")
+else:
+    print(user["name"])
 
-name: Optional[str] = get_name(1)
-print(name.upper())          # 💥 AttributeError — mypy warns, runtime doesn't care
+# ...or give a default:
+name = user["name"] if user is not None else "Unknown"
+print(name)
+
+# But nothing stops you from forgetting:
+print(user["name"])          # 💥 TypeError: 'NoneType' object is not subscriptable
 ```
 
 ```rust
-// Rust — None is impossible unless explicitly handled
+// Rust — a missing value must be handled before you can use it
+use std::collections::HashMap;
+
+#[derive(Clone)]  // Lets us copy a User out of the map
+struct User {
+    name: String,
+}
+
 fn find_user(user_id: i64) -> Option<User> {
     let users = HashMap::from([
-        (1, User { name: "Alice".into() }),
-        (2, User { name: "Bob".into() }),
+        (1, User { name: "Alice".to_string() }),
+        (2, User { name: "Bob".to_string() }),
     ]);
     users.get(&user_id).cloned()
 }
 
-let user = find_user(999);  // Returns None variant of Option<User>
-// println!("{}", user.name);  // ❌ Compile error: Option<User> has no field `name`
+fn main() {
+    // You can handle it...
+    match find_user(999) {
+        Some(user) => println!("{}", user.name),
+        None => println!("User not found"),
+    }
 
-// You MUST handle the None case:
-match find_user(999) {
-    Some(user) => println!("{}", user.name),
-    None => println!("User not found"),
+    // ...or give a default:
+    let name = find_user(999)
+        .map(|user| user.name)
+        .unwrap_or("Unknown".to_string());
+    println!("{name}");
+
+    // But you can't forget:
+    // let user = find_user(999);
+    // println!("{}", user.name);  // ❌ Compile error: no field `name` on type `Option<User>`
 }
-
-// Or use combinators:
-let name = find_user(999)
-    .map(|u| u.name)
-    .unwrap_or_else(|| "Unknown".to_string());
 ```
+
+> **Try it**: Remove the `//` from the last two lines and read what the compiler tells you.
+> It names the problem, the line, and often the fix.
 
 ### 3. The GIL: Python's Concurrency Ceiling
 
 Python's Global Interpreter Lock means threads don't run Python code in parallel.
-`threading` is only useful for I/O-bound work; CPU-bound work requires `multiprocessing`
-(with its serialization overhead) or C extensions.
+Threads still help with I/O-bound work, but CPU-bound work requires `multiprocessing`
+(with its serialization overhead) or C extensions. To be precise: the default build of Python
+still has a GIL; a separate free-threaded build removes it (see the optional Ch. 24).
 
 ```python
-# Python — threads DON'T speed up CPU work because of the GIL
-import threading
+# Python — threads DON'T speed up CPU work because of the GIL (default build)
 import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
-def cpu_work(n):
-    total = 0
-    for i in range(n):
-        total += i * i
-    return total
 
-start = time.perf_counter()
-threads = [threading.Thread(target=cpu_work, args=(10_000_000,)) for _ in range(4)]
-for t in threads:
-    t.start()
-for t in threads:
-    t.join()
-elapsed = time.perf_counter() - start
-print(f"4 threads: {elapsed:.2f}s")  # About the SAME as 1 thread! GIL prevents parallelism.
+def cpu_work(n: int) -> int:
+    return sum(i * i for i in range(n))
 
-# multiprocessing "works" but serializes data between processes:
-from multiprocessing import Pool
-with Pool(4) as p:
-    results = p.map(cpu_work, [10_000_000] * 4)  # ~4x faster, but pickle overhead
+if __name__ == "__main__":
+    start = time.perf_counter()
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(cpu_work, [3_000_000] * 4))
+    # No faster than four calls in a row: only one thread runs Python code at a time
+    print(f"4 threads:   {time.perf_counter() - start:.2f}s, {results}")
+
+    # Processes do run in parallel, but data is pickled to travel between them:
+    start = time.perf_counter()
+    with ProcessPoolExecutor(4) as pool:
+        results = list(pool.map(cpu_work, [3_000_000] * 4))
+    print(f"4 processes: {time.perf_counter() - start:.2f}s, {results}")
 ```
 
 ```rust
-// Rust — true parallelism, no GIL, no serialization overhead
+// Rust — threads run in parallel, no GIL, no pickling
 use std::thread;
+use std::time::Instant;
 
 fn cpu_work(n: u64) -> u64 {
     (0..n).map(|i| i * i).sum()
 }
 
 fn main() {
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let handles: Vec<_> = (0..4)
         .map(|_| thread::spawn(|| cpu_work(3_000_000)))
         .collect();
@@ -272,50 +301,58 @@ fn main() {
         .map(|h| h.join().unwrap())
         .collect();
 
-    println!("4 threads: {:.2?}", start.elapsed());  // ~4x faster than single thread
+    // With four free CPU cores, all four calls run at the same time
+    println!("4 threads: {:.2?}, {results:?}", start.elapsed());
 }
 ```
 
 > **With Rayon** (Rust's parallel iterator library), parallelism is even simpler:
 > ```rust
 > use rayon::prelude::*;
+> # fn cpu_work(n: u64) -> u64 { (0..n).map(|i| i * i).sum() }
+> # fn main() {
+> let inputs = vec![3_000_000; 4];
 > let results: Vec<u64> = inputs.par_iter().map(|&n| cpu_work(n)).collect();
+> # assert_eq!(results.len(), 4);
+> # }
 > ```
 
 ### 4. Deployment and Distribution Pain
 
-Python deployment is notoriously difficult: venvs, system Python conflicts,
-`pip install` failures, C extension wheels, Docker images with full Python runtime.
+Python deployment has many moving parts: virtual environments, system Python conflicts,
+C extension wheels, and Docker images that carry a full Python runtime.
+Tools like `uv` make this much easier, but the target machine still needs Python and your packages.
 
 ```python
 # Python deployment checklist:
-# 1. Which Python version? 3.9? 3.10? 3.11? 3.12?
-# 2. Virtual environment: venv, conda, poetry, pipenv?
-# 3. C extensions: need compiler? manylinux wheels?
+# 1. Which Python version? 3.12? 3.13? 3.14? 3.15?
+# 2. Virtual environment and lock file: uv, poetry, pip + venv?
+# 3. C extensions: is there a wheel for this platform, or do you need a compiler?
 # 4. System dependencies: libssl, libffi, etc.?
-# 5. Docker: full python:3.12 image is 1.0 GB
-# 6. Startup time: 200-500ms for import-heavy apps
 
-# Docker image: ~1 GB
-# FROM python:3.12-slim
-# COPY requirements.txt .
-# RUN pip install -r requirements.txt
+# Dockerfile: Python + your packages + your code
+# FROM python:3.15-slim
+# RUN pip install uv
+# WORKDIR /app
 # COPY . .
-# CMD ["python", "app.py"]
+# RUN uv sync --locked --no-dev
+# CMD ["uv", "run", "--no-sync", "app.py"]
 ```
 
 ```rust
-// Rust deployment: single static binary, no runtime needed
-// cargo build --release → one binary, ~5-20 MB
-// Copy it anywhere — no Python, no venv, no dependencies
+// Rust deployment checklist:
+// 1. cargo build --release → one binary, no Rust needed on the target machine
+// 2. Build for the same operating system and CPU as the target
 
-// Docker image: ~5 MB (from scratch or distroless)
+// A normal Linux build still uses the system's C library (libc).
+// The musl target builds that in too, so the binary needs nothing else:
+//   rustup target add x86_64-unknown-linux-musl
+//   cargo build --release --target x86_64-unknown-linux-musl
+
+// Dockerfile: just your binary, in an otherwise empty image
 // FROM scratch
-// COPY target/release/my_app /my_app
+// COPY target/x86_64-unknown-linux-musl/release/my_app /my_app
 // CMD ["/my_app"]
-
-// Startup time: <1ms
-// Cross-compile: cargo build --target x86_64-unknown-linux-musl
 ```
 
 ***
@@ -325,10 +362,10 @@ Python deployment is notoriously difficult: venvs, system Python conflicts,
 ### Choose Rust When:
 - **Performance is critical**: Data pipelines, real-time processing, compute-heavy services
 - **Correctness matters**: Financial systems, safety-critical code, protocol implementations
-- **Deployment simplicity**: Single binary, no runtime dependencies
+- **Deployment simplicity**: Single binary, no language runtime to install
 - **Low-level control**: Hardware interaction, OS integration, embedded systems
 - **True concurrency**: CPU-bound parallelism without GIL workarounds
-- **Memory efficiency**: Reduce cloud costs for memory-intensive services
+- **Memory efficiency**: Services that hold a lot of data in memory
 - **Long-running services**: Where predictable latency matters (no GC pauses)
 
 ### Stay with Python When:
@@ -348,33 +385,28 @@ Python deployment is notoriously difficult: venvs, system Python conflicts,
 
 ***
 
-## Real-World Impact: Why Companies Choose Rust
+## Real-World Impact
 
-### Dropbox: Storage Infrastructure
-- **Before (Python)**: High CPU usage, memory overhead in sync engine
-- **After (Rust)**: 10x performance improvement, 50% memory reduction
-- **Result**: Millions saved in infrastructure costs
+You may already use Rust every day: the Python tools [uv](https://github.com/astral-sh/uv),
+[ruff](https://github.com/astral-sh/ruff) and [ty](https://github.com/astral-sh/ty) are written in it.
+Three teams that wrote about their move to Rust:
 
-### Discord: Voice/Video Backend
-- **Before (Python → Go)**: GC pauses causing audio drops
-- **After (Rust)**: Consistent low-latency performance
-- **Result**: Better user experience, reduced server costs
-
-### Cloudflare: Edge Workers
-- **Why Rust**: WebAssembly compilation, predictable performance at edge
-- **Result**: Workers run with microsecond cold starts
-
-### Pydantic V2
-- **Before**: Pure Python validation — slow for large payloads
-- **After**: Rust core (via PyO3) — **5–50x faster** validation
-- **Result**: Same Python API, dramatically faster execution
+- **Pydantic V2**: V1 was Python code compiled with Cython. V2 moved validation into a Rust core, connected
+  to Python with PyO3. The team measured it as
+  [between 4x and 50x faster than V1.9.1](https://pydantic.dev/docs/validation/2.0/blog/pydantic-v2/),
+  and about 17x for a model with common fields.
+- **Dropbox**: The desktop sync engine was rewritten in Rust. The team calls Rust
+  [a "force multiplier"](https://dropbox.tech/infrastructure/rewriting-the-heart-of-our-sync-engine)
+  and says its ergonomics and focus on correctness helped more than its performance.
+- **Discord**: The service that tracks which messages you have read moved from Go (not Python) to Rust. Go's garbage
+  collector caused latency spikes about every two minutes;
+  [the Rust version had none](https://discord.com/blog/why-discord-is-switching-from-go-to-rust).
 
 ### Why This Matters for Python Developers:
 1. **Complementary skills**: Rust and Python solve different problems
-2. **PyO3 bridge**: Write Rust extensions callable from Python
+2. **PyO3 bridge**: Write Rust extensions callable from Python (Ch. 19)
 3. **Performance understanding**: Learn why Python is slow and how to fix hotspots
-4. **Career growth**: Systems programming expertise increasingly valuable
-5. **Cloud costs**: 10x faster code = significantly lower infrastructure spend
+4. **Correctness habits**: Thinking about ownership and missing values improves your Python too
 
 ***
 
@@ -388,10 +420,10 @@ Python deployment is notoriously difficult: venvs, system Python conflicts,
 - **Dynamic everything**: Modify classes at runtime, monkey-patching, metaclasses
 
 ### Rust Philosophy
-- **Performance without sacrifice**: Zero-cost abstractions, no runtime overhead
+- **Performance without sacrifice**: High-level code that compiles to fast machine code
 - **Correctness first**: If it compiles, entire categories of bugs are impossible
-- **Explicit over implicit**: No hidden behavior, no implicit conversions
-- **Ownership**: Resources have exactly one owner — memory, files, sockets
+- **Explicit over implicit**: Little hidden behavior, no automatic number conversions
+- **Ownership**: Every value has one owner by default — memory, files, sockets
 - **Fearless concurrency**: The type system prevents data races at compile time
 
 ```mermaid
@@ -400,14 +432,14 @@ graph LR
         direction TB
         PY_CODE["Your Code"] --> PY_INTERP["Interpreter — CPython VM"]
         PY_INTERP --> PY_GC["Garbage Collector — ref count + GC"]
-        PY_GC --> PY_GIL["GIL — no true parallelism"]
+        PY_GC --> PY_GIL["GIL — one thread at a time (default build)"]
         PY_GIL --> PY_OS["OS / Hardware"]
     end
 
     PY ~~~ RS
     subgraph RS["🦀 Rust"]
         direction TB
-        RS_CODE["Your Code"] --> RS_NONE["No runtime overhead"]
+        RS_CODE["Your Code"] --> RS_NONE["Machine code — no interpreter"]
         RS_NONE --> RS_OWN["Ownership — compile-time, zero-cost"]
         RS_OWN --> RS_THR["Native threads — true parallelism"]
         RS_THR --> RS_OS["OS / Hardware"]
@@ -431,14 +463,14 @@ graph LR
 | Memory | Garbage collected (ref counting + cycle GC) | Ownership system | Zero-cost, deterministic cleanup |
 | None/null | `None` anywhere | `Option<T>` | Compile-time None safety |
 | Error handling | `raise`/`try`/`except` | `Result<T, E>` | Explicit, no hidden control flow |
-| Mutability | Everything mutable | Immutable by default | Opt-in to mutation |
-| Speed | Interpreted (~10–100x slower) | Compiled (C/C++ speed) | Orders of magnitude faster |
-| Concurrency | GIL limits threads | No GIL, `Send`/`Sync` traits | True parallelism by default |
-| Dependencies | `pip install` / `poetry add` | `cargo add` | Built-in dependency management |
-| Build system | setuptools/poetry/hatch | Cargo | Single unified tool |
+| Mutability | Mutable by default (lists, dicts, objects) | Immutable by default | Opt-in to mutation |
+| Speed | Interpreted | Compiled (C/C++ speed) | Biggest gap in CPU-bound code |
+| Concurrency | GIL limits threads (default build) | No GIL, `Send`/`Sync` traits | Parallel threads, data races rejected at compile time |
+| Dependencies | `uv add` (or `pip`, `poetry`) | `cargo add` | Cargo comes with Rust |
+| Build system | `uv build` (or setuptools, hatch) | `cargo build` | One standard tool |
 | Packaging | `pyproject.toml` | `Cargo.toml` | Similar declarative config |
 | REPL | `python` interactive | No REPL (use tests/`cargo run`) | Compile-first workflow |
-| Type hints | Optional, not enforced | Required, compiler-enforced | Types are not decorative |
+| Type annotations | Optional, not enforced at run time | Required in function signatures, mostly inferred elsewhere | Types are not decorative |
 
 ---
 
@@ -456,11 +488,11 @@ graph LR
 <details>
 <summary>🔑 Solution</summary>
 
-1. **Ownership move**: `let y = x;` moves `x` — `x.push(4)` is a compile error. You'd need `let y = x.clone();` or borrow with `let y = &x;`.
-2. **No null**: `data` can't be `None` unless it's `Option<String>`. You must `match` or use `.unwrap()` / `if let` — no surprise `NoneType` errors.
-3. **Send + Sync**: The compiler requires `shared` to be wrapped in `Arc<Mutex<Vec<i32>>>`. Forgetting the lock = compile error, not a race condition.
+1. **Ownership move**: `let y = x;` moves the list to `y`, so `x.push(4)` is a compile error. Use `let y = x.clone();` for a second list. Borrowing with `let y = &x;` works only if you stop using `y` before the push. And `x` must be declared with `let mut` to change at all.
+2. **No null**: `data` can't be missing unless its type says so: `Option<String>`. You must then deal with both cases, for example with `match` or `if let`. (`.unwrap()` also compiles, but it panics on `None`.)
+3. **Say who owns it**: Rust won't compile threads that change the same list without protection. You move the list into the thread, lend it to a scoped thread, or share it with `Arc<Mutex<Vec<i32>>>`. With a `Mutex`, you can't reach the list without taking the lock.
 
-**Key takeaway**: Rust shifts runtime failures to compile-time errors. The "friction" you feel is the compiler catching real bugs.
+**Key takeaway**: Rust shifts many runtime failures to compile-time errors. The "friction" you feel is the compiler catching real bugs.
 
 </details>
 </details>

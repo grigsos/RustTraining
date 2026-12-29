@@ -6,11 +6,11 @@
 
 # Part I — First Steps
 
-- [1. Introduction and Motivation](ch01-introduction-and-motivation.md)
+- [1. Why Rust?](ch01-introduction-and-motivation.md)
 - [2. Getting Started](ch02-getting-started.md)
-- [3. Built-in Types and Variables](ch03-built-in-types-and-variables.md)
+- [3. Variables and Types](ch03-built-in-types-and-variables.md)
 - [4. Strings and Printing](ch04-strings-and-printing.md)
-- [5. Control Flow](ch05-control-flow.md)
+- [5. Control Flow and Functions](ch05-control-flow.md)
 
 ---
 

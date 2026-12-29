@@ -7,27 +7,28 @@ systems language with compile-time memory safety.
 
 ## How to Use This Book
 
-**Self-study format**: Work through Part I (ch 1–6) first — these map closely to Python concepts you already know. Part II (ch 7–12) introduces Rust-specific ideas like ownership and traits. Part III (ch 13–16) covers advanced topics and migration.
+**Self-study format**: Work through Part I (ch 1–5) first — it maps closely to Python concepts you already know. Part II (ch 6–11) starts with ownership, the idea the rest of Rust builds on. Part III (ch 12–14) covers traits, conversions and iterators, Part IV (ch 17) concurrency, and Part V (ch 19–21) using Rust and Python together. Part VI (ch 22) is the capstone. Chapter numbers skip where a chapter is still to come.
 
 **Pacing recommendations:**
 
 | Chapters | Topic | Suggested Time | Checkpoint |
 |----------|-------|---------------|------------|
-| 1–4 | Setup, types, control flow | 1 day | You can write a CLI temperature converter in Rust |
-| 5–6 | Data structures, enums, pattern matching | 1–2 days | You can define an enum with data and `match` exhaustively on it |
-| 7 | Ownership and borrowing | 1–2 days | You can explain *why* `let s2 = s1` invalidates `s1` |
-| 8–9 | Modules, error handling | 1 day | You can create a multi-file project that propagates errors with `?` |
-| 10–12 | Traits, generics, closures, iterators | 1–2 days | You can translate a list comprehension to an iterator chain |
-| 13 | Concurrency | 1 day | You can write a thread-safe counter with `Arc<Mutex<T>>` |
-| 14 | Unsafe, PyO3, testing | 1 day | You can call a Rust function from Python via PyO3 |
-| 15–16 | Migration, best practices | At your own pace | Reference material — consult as you write real code |
-| 17 | Capstone project | 2–3 days | Build a complete CLI app tying everything together |
+| 1–5 | Setup, types, strings, control flow, functions | 1–2 days | You can write a CLI temperature converter in Rust |
+| 6 | Ownership and borrowing | 1–2 days | You can explain *why* `let s2 = s1` invalidates `s1` |
+| 7–9 | Structs, enums, pattern matching, collections | 1–2 days | You can define an enum with data and `match` exhaustively on it |
+| 10–11 | Error handling, modules | 1 day | You can create a multi-file project that propagates errors with `?` |
+| 12–14 | Traits, generics, conversions, closures, iterators | 1–2 days | You can translate a list comprehension to an iterator chain |
+| 17 | Concurrency | 1 day | You can write a thread-safe counter with `Arc<Mutex<T>>` |
+| 19 | Unsafe, PyO3, testing | 1 day | You can call a Rust function from Python via PyO3 |
+| 20–21 | Migration, best practices | At your own pace | Reference material — consult as you write real code |
+| 22 | Capstone project | 2–3 days | Build a complete CLI app tying everything together |
 
 **How to use the exercises:**
 - Chapters include hands-on exercises in collapsible `<details>` blocks with solutions
 - **Always try the exercise before expanding the solution.** Struggling with the borrow checker is part of learning — the compiler's error messages are your teacher
 - If you're stuck for more than 15 minutes, expand the solution, study it, then close it and try again from scratch
 - The [Rust Playground](https://play.rust-lang.org/) lets you run code without a local install
+- For more practice, the repository's `exercises` folder has short exercises with tests, hints and solutions. They work offline after a one-time setup; start with its `README.md`
 
 **Difficulty indicators:**
 - 🟢 **Beginner** — Direct translation from Python concepts
@@ -36,111 +37,120 @@ systems language with compile-time memory safety.
 
 **When you hit a wall:**
 - Read the compiler error message carefully — Rust's errors are exceptionally helpful
-- Re-read the relevant section; concepts like ownership (ch7) often click on the second pass
+- Re-read the relevant section; concepts like ownership (ch 6) often click on the second pass
 - The [Rust standard library docs](https://doc.rust-lang.org/std/) are excellent — search for any type or method
-- For deeper async patterns, see the companion [Async Rust Training](../async-book/)
+- For deeper async patterns, see the companion [Async Rust Training](https://microsoft.github.io/RustTraining/async-book/)
 
 ---
 
 ## Table of Contents
 
-### Part I — Foundations
+### Part I — First Steps
 
-#### 1. Introduction and Motivation 🟢
+#### 1. Why Rust? 🟢
 - [The Case for Rust for Python Developers](ch01-introduction-and-motivation.md#the-case-for-rust-for-python-developers)
 - [Common Python Pain Points That Rust Addresses](ch01-introduction-and-motivation.md#common-python-pain-points-that-rust-addresses)
 - [When to Choose Rust Over Python](ch01-introduction-and-motivation.md#when-to-choose-rust-over-python)
+- [Real-World Impact](ch01-introduction-and-motivation.md#real-world-impact)
+- [Language Philosophy Comparison](ch01-introduction-and-motivation.md#language-philosophy-comparison)
 
 #### 2. Getting Started 🟢
-- [Installation and Setup](ch02-getting-started.md#installation-and-setup)
-- [Your First Rust Program](ch02-getting-started.md#your-first-rust-program)
-- [Cargo vs pip/Poetry](ch02-getting-started.md#cargo-vs-pippoetry)
+- [Installation, your first program, and Cargo next to uv](ch02-getting-started.md)
 
-#### 3. Built-in Types and Variables 🟢
-- [Variables and Mutability](ch03-built-in-types-and-variables.md#variables-and-mutability)
-- [Primitive Types Comparison](ch03-built-in-types-and-variables.md#primitive-types-comparison)
-- [String Types: String vs &str](ch04-strings-and-printing.md#string-types-string-vs-str)
+#### 3. Variables and Types 🟢
+- [Variables, mutability and the basic types](ch03-built-in-types-and-variables.md)
 
-#### 4. Control Flow 🟢
-- [Conditional Statements](ch05-control-flow.md#conditional-statements)
-- [Loops and Iteration](ch05-control-flow.md#loops-and-iteration)
-- [Expression Blocks](ch05-control-flow.md#expression-blocks)
-- [Functions and Type Signatures](ch05-control-flow.md#functions-and-type-signatures)
+#### 4. Strings and Printing 🟢
+- [`String` vs `&str`, and printing](ch04-strings-and-printing.md)
 
-#### 5. Data Structures and Collections 🟢
-- [Tuples, Arrays, Slices](ch09-data-structures-and-collections.md#tuples-and-destructuring)
-- [Structs vs Classes](ch09-data-structures-and-collections.md#structs-vs-classes)
-- [Vec vs list, HashMap vs dict](ch09-data-structures-and-collections.md#vec-vs-list)
+#### 5. Control Flow and Functions 🟢
+- [Conditions, loops, expression blocks and functions](ch05-control-flow.md)
 
-#### 6. Enums and Pattern Matching 🟡
+### Part II — Thinking in Rust
+
+#### 6. Ownership and Borrowing 🟡
+- [Understanding Ownership](ch06-ownership-and-borrowing.md#understanding-ownership)
+- [Move Semantics vs Reference Counting](ch06-ownership-and-borrowing.md#move-semantics-vs-reference-counting)
+- [Borrowing and Lifetimes](ch06-ownership-and-borrowing.md#borrowing-and-lifetimes)
+- [The Errors You Will Meet](ch06-ownership-and-borrowing.md#the-errors-you-will-meet)
+- [What Should My Function Take?](ch06-ownership-and-borrowing.md#what-should-my-function-take)
+
+#### 7. Structs and Methods 🟢
+- [Structs vs Classes](ch07-structs-and-methods.md#structs-vs-classes)
+
+#### 8. Enums and Pattern Matching 🟡
 - [Algebraic Data Types vs Union Types](ch08-enums-and-pattern-matching.md#algebraic-data-types-vs-union-types)
 - [Exhaustive Pattern Matching](ch08-enums-and-pattern-matching.md#exhaustive-pattern-matching)
 - [Option for None Safety](ch08-enums-and-pattern-matching.md#option-for-none-safety)
 
-### Part II — Core Concepts
+#### 9. Data Structures and Collections 🟢
+- [Tuples, Arrays, Slices](ch09-data-structures-and-collections.md#tuples-and-destructuring)
+- [Vec vs list, HashMap vs dict](ch09-data-structures-and-collections.md#vec-vs-list)
 
-#### 7. Ownership and Borrowing 🟡
-- [Understanding Ownership](ch06-ownership-and-borrowing.md#understanding-ownership)
-- [Move Semantics vs Reference Counting](ch06-ownership-and-borrowing.md#move-semantics-vs-reference-counting)
-- [Borrowing and Lifetimes](ch06-ownership-and-borrowing.md#borrowing-and-lifetimes)
-- [Smart Pointers](ch06-ownership-and-borrowing.md#smart-pointers)
-
-#### 8. Crates and Modules 🟢
-- [Rust Modules vs Python Packages](ch11-crates-and-modules.md#rust-modules-vs-python-packages)
-- [Crates vs PyPI Packages](ch11-crates-and-modules.md#crates-vs-pypi-packages)
-
-#### 9. Error Handling 🟡
+#### 10. Error Handling 🟡
 - [Exceptions vs Result](ch10-error-handling.md#exceptions-vs-result)
 - [The ? Operator](ch10-error-handling.md#the--operator)
 - [Custom Error Types with thiserror](ch10-error-handling.md#custom-error-types-with-thiserror)
 
-#### 10. Traits and Generics 🟡
+#### 11. Crates and Modules 🟢
+- [Rust Modules vs Python Packages](ch11-crates-and-modules.md#rust-modules-vs-python-packages)
+- [Crates vs PyPI Packages](ch11-crates-and-modules.md#crates-vs-pypi-packages)
+
+### Part III — Abstractions
+
+#### 12. Traits and Generics 🟡
 - [Traits vs Duck Typing](ch12-traits-and-generics.md#traits-vs-duck-typing)
 - [Protocols (PEP 544) vs Traits](ch12-traits-and-generics.md#protocols-pep-544-vs-traits)
 - [Generic Constraints](ch12-traits-and-generics.md#generic-constraints)
 
-#### 11. From and Into Traits 🟡
+#### 13. From and Into Traits 🟡
 - [Type Conversions in Rust](ch13-from-and-into-traits.md#type-conversions-in-rust)
 - [From, Into, TryFrom](ch13-from-and-into-traits.md#rust-frominto)
-- [String Conversion Patterns](ch13-from-and-into-traits.md#string-conversions)
+- [String Conversion Patterns](ch13-from-and-into-traits.md#string-conversion-patterns)
 
-#### 12. Closures and Iterators 🟡
+#### 14. Closures and Iterators 🟡
 - [Closures vs Lambdas](ch14-closures-and-iterators.md#rust-closures-vs-python-lambdas)
 - [Iterators vs Generators](ch14-closures-and-iterators.md#iterators-vs-generators)
 - [Macros: Code That Writes Code](ch14-closures-and-iterators.md#why-macros-exist-in-rust)
 
-### Part III — Advanced Topics & Migration
+### Part IV — Concurrency
 
-#### 13. Concurrency 🔴
-- [No GIL: True Parallelism](ch17-concurrency.md#no-gil-true-parallelism)
+#### 17. Concurrency 🔴
+- [Parallel Threads and the GIL](ch17-concurrency.md#no-gil-true-parallelism)
 - [Thread Safety: Type System Guarantees](ch17-concurrency.md#thread-safety-type-system-guarantees)
 - [async/await Comparison](ch17-concurrency.md#asyncawait-comparison)
 
-#### 14. Unsafe Rust, FFI, and Testing 🔴
+### Part V — Rust and Python Together
+
+#### 19. Unsafe Rust, FFI, and Testing 🔴
 - [When and Why to Use Unsafe](ch19-unsafe-rust-and-ffi.md#when-and-why-to-use-unsafe)
 - [PyO3: Rust Extensions for Python](ch19-unsafe-rust-and-ffi.md#pyo3-rust-extensions-for-python)
 - [Unit Tests vs pytest](ch19-unsafe-rust-and-ffi.md#unit-tests-vs-pytest)
 
-#### 15. Migration Patterns 🟡
+#### 20. Migration Patterns 🟡
 - [Common Python Patterns in Rust](ch20-migration-patterns.md#common-python-patterns-in-rust)
-- [Essential Crates for Python Developers](ch11-crates-and-modules.md#essential-crates-for-python-developers)
+- [Essential Crates for Python Developers](ch20-migration-patterns.md#essential-crates-for-python-developers)
 - [Incremental Adoption Strategy](ch20-migration-patterns.md#incremental-adoption-strategy)
 
-#### 16. Best Practices 🟡
+#### 21. Best Practices 🟡
 - [Idiomatic Rust for Python Developers](ch21-best-practices.md#idiomatic-rust-for-python-developers)
 - [Common Pitfalls and Solutions](ch21-best-practices.md#common-pitfalls-and-solutions)
-- [Python→Rust Rosetta Stone](ch21-best-practices.md#rosetta-stone-python-to-rust)
+- [Python→Rust Rosetta Stone](ch21-best-practices.md#python--rust-rosetta-stone)
 - [Learning Path and Resources](ch21-best-practices.md#learning-path-and-resources)
 
----
+### Part VI — Build Something
 
-### Part IV — Capstone
-
-#### 17. Capstone Project: CLI Task Manager 🔴
+#### 22. Capstone Project: CLI Task Manager 🔴
 - [The Project: `rustdo`](ch22-capstone-project.md#the-project-rustdo)
 - [Data Model, Storage, Commands, Business Logic](ch22-capstone-project.md#step-1-define-the-data-model-ch-3-6-10-11)
 - [Tests and Stretch Goals](ch22-capstone-project.md#step-7-tests-ch-14)
 
+---
+
+## About the Original Author
+
+- Principal Firmware Architect in Microsoft SCHIE (Silicon and Cloud Hardware Infrastructure Engineering) team
+- Industry veteran with expertise in security, systems programming (firmware, operating systems, hypervisors), CPU and platform architecture, and C++ systems
+- Started programming in Rust in 2017 (@AWS EC2), and has been in love with the language ever since
+
 ***
-
-
