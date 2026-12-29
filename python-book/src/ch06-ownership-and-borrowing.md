@@ -1,79 +1,49 @@
 ## Understanding Ownership
 
 > **What you'll learn:** Why Rust has ownership (no GC!), move semantics vs Python's reference counting,
-> borrowing (`&` and `&mut`), lifetime basics, and smart pointers (`Box`, `Rc`, `Arc`).
+> borrowing (`&` and `&mut`), the four compiler errors everybody meets, and what your functions should take.
 >
 > **Difficulty:** 🟡 Intermediate
 
 This is the hardest concept for Python developers. In Python, you never think about
-who "owns" data — the garbage collector handles it. In Rust, every value has exactly
-one owner, and the compiler tracks this at compile time.
+who "owns" data — the interpreter counts references and cleans up. In Rust, every value has
+exactly one owner, and the compiler tracks this at compile time.
 
-### Python: Shared References Everywhere
+The examples use `String` and `Vec`. A `Vec` is a growable list, like Python's `list`, and
+`vec![1, 2, 3]` creates one.
+
+### Python Shares, Rust Has One Owner
+
 ```python
-# Python — everything is a reference, gc cleans up
+# Python — every name is a reference to an object
 a = [1, 2, 3]
 b = a              # b and a point to the SAME list
 b.append(4)
-print(a)            # [1, 2, 3, 4] — surprise! a changed too
+print(a)           # [1, 2, 3, 4] — surprise! a changed too
 
 # Who owns the list? Both a and b reference it.
-# The garbage collector frees it when no references remain.
-# You never think about this.
+# CPython counts the references and frees the list when the last one goes.
+# (The garbage collector only cleans up objects that point at each other.)
 ```
 
-### Rust: Single Ownership
 ```rust
 // Rust — every value has exactly ONE owner
 let a = vec![1, 2, 3];
 let b = a;           // Ownership MOVES from a to b
-// println!("{:?}", a); // ❌ Compile error: value used after move
+// println!("{a:?}"); // ❌ E0382: borrow of moved value: `a`
 
-// a no longer exists. b is the sole owner.
-println!("{:?}", b); // ✅ [1, 2, 3]
+// a can no longer be used. b is the sole owner.
+println!("{b:?}");   // ✅ [1, 2, 3]
 
-// When b goes out of scope, the Vec is freed. Deterministic. No GC.
+// When b goes out of scope, the Vec is freed. The compiler decided
+// where that happens, so nothing is counted while the program runs.
 ```
 
 ### The Three Ownership Rules
-```rust
-1. Each value has exactly ONE owner variable.
+
+1. Each value has exactly **one** owner.
 2. When the owner goes out of scope, the value is dropped (freed).
-3. Ownership can be transferred (moved) but not duplicated (unless Clone).
-```
-
-### Move Semantics — The Biggest Python Shock
-```python
-# Python — assignment copies the reference, not the data
-def process(data):
-    data.append(42)
-    # Original list is modified!
-
-my_list = [1, 2, 3]
-process(my_list)
-print(my_list)       # [1, 2, 3, 42] — modified by process!
-```
-
-```rust
-// Rust — passing to a function MOVES ownership (for non-Copy types)
-fn process(mut data: Vec<i32>) -> Vec<i32> {
-    data.push(42);
-    data  // Must return it to give ownership back!
-}
-
-let my_vec = vec![1, 2, 3];
-let my_vec = process(my_vec);  // Ownership moves in and back out
-println!("{:?}", my_vec);      // [1, 2, 3, 42]
-
-// Or better — borrow instead of moving:
-fn process_borrowed(data: &mut Vec<i32>) {
-    data.push(42);
-}
-
-let mut my_vec = vec![1, 2, 3];
-process_borrowed(&mut my_vec);  // Lend it temporarily
-println!("{:?}", my_vec);       // [1, 2, 3, 42] — still ours
-```
+3. Ownership can be moved. `.clone()` makes a second value, with its own owner.
 
 ### Ownership Visualized
 
@@ -88,100 +58,101 @@ Python:                              Rust:
   (refcount = 2)                      b ──→ [1, 2, 3]
                                       (only b owns the data)
 
-  del a → refcount = 1                drop(b) → data freed
-  del b → refcount = 0 → freed        (deterministic, no GC)
-```
-
-```mermaid
-stateDiagram-v2
-    state "Python (Reference Counting)" as PY {
-        [*] --> a_owns: a = [1,2,3]
-        a_owns --> shared: b = a
-        shared --> b_only: del a (refcount 2→1)
-        b_only --> freed: del b (refcount 1→0)
-        note right of shared: Both a and b point<br/>to the SAME object
-    }
-    state "Rust (Ownership Move)" as RS {
-        [*] --> a_owns2: let a = vec![1,2,3]
-        a_owns2 --> b_owns: let b = a (MOVE)
-        b_owns --> freed2: b goes out of scope
-        note right of b_owns: a is INVALID after move<br/>Compile error if used
-    }
+  del a → refcount = 1                b goes out of scope → data freed
+  del b → refcount = 0 → freed        (no counting at run time)
 ```
 
 ***
 
 ## Move Semantics vs Reference Counting
 
-### Copy vs Move
+### Move Semantics — The Biggest Python Shock
+
+Passing a value to a function works like assignment: Python shares it, Rust moves it.
+
+```python
+# Python — the function gets a reference to the same list
+def process(data):
+    data.append(42)
+    # Original list is modified!
+
+my_list = [1, 2, 3]
+process(my_list)
+print(my_list)       # [1, 2, 3, 42] — modified by process!
+```
+
 ```rust
-// Simple types (integers, floats, bools, chars) are COPIED, not moved
+// Rust — passing to a function MOVES ownership
+fn process(mut data: Vec<i32>) -> Vec<i32> {
+    data.push(42);
+    data  // Must return it to give ownership back!
+}
+
+let my_vec = vec![1, 2, 3];
+let my_vec = process(my_vec);  // Ownership moves in and back out
+println!("{my_vec:?}");        // [1, 2, 3, 42]
+```
+
+Moving a value in and back out works, but it is clumsy. Usually you *lend* the value instead,
+and that is what the second half of this chapter is about.
+
+### Copy vs Move
+
+Everything moves, unless its type is `Copy`. `Copy` types are small and simple: integers,
+floats, `bool`, `char`, references (`&T`), and tuples or arrays made only of those.
+
+```rust
+// Copy types are copied, not moved
 let x = 42;
 let y = x;    // x is COPIED to y (both valid)
 println!("{x} {y}");  // ✅ 42 42
 
-// Heap-allocated types (String, Vec, HashMap) are MOVED
+let point = (1.5, 2.0);
+let other = point;    // a tuple of Copy types is Copy too
+println!("{point:?} {other:?}");  // ✅
+
+// All other types are MOVED: String, Vec, HashMap...
 let s1 = String::from("hello");
 let s2 = s1;  // s1 is MOVED to s2
-// println!("{s1}");  // ❌ Error: value used after move
-
-// To explicitly copy heap data, use .clone()
-let s1 = String::from("hello");
-let s2 = s1.clone();  // Deep copy
-println!("{s1} {s2}");  // ✅ hello hello (both valid)
+// println!("{s1}");  // ❌ E0382: borrow of moved value: `s1`
+println!("{s2}");     // ✅ hello
 ```
+
+The types you write yourself move too, even a tiny one, unless you ask for `Copy` (Ch. 7).
+
+### Clone — When You Really Want Two
+
+```python
+# Python — ask for a copy
+a = [1, 2, 3]
+b = a.copy()         # or list(a)
+b.append(4)
+print(a, b)          # [1, 2, 3] [1, 2, 3, 4]
+```
+
+```rust
+// Rust — ask for a copy
+let a = vec![1, 2, 3];
+let mut b = a.clone();  // a second Vec, with its own owner
+b.push(4);
+println!("{a:?} {b:?}");  // ✅ [1, 2, 3] [1, 2, 3, 4]
+```
+
+For a list inside a list, `.clone()` copies the inner lists too, like `copy.deepcopy`.
 
 ### Python Developer's Mental Model
 ```text
 Python:                    Rust:
 ─────────                  ─────
 int, float, bool           Copy types (i32, f64, bool, char)
-→ shared refs to immutable  → bitwise copied on assignment
+→ shared refs to immutable → copied on assignment
   objects (no real copy)     (always independent values)
-                           (Note: Python caches small ints; Rust copies are always predictable)
 
 list, dict, str            Move types (Vec, HashMap, String)
 → shared reference         → ownership transfer (different behavior!)
-→ gc cleans up             → owner drops data
-→ clone with list(x)       → clone with x.clone()
-   or copy.deepcopy(x)
-```
-
-### When Python's Sharing Model Causes Bugs
-
-```python
-# Python — accidental aliasing
-def remove_duplicates(items):
-    seen = set()
-    result = []
-    for item in items:
-        if item not in seen:
-            seen.add(item)
-            result.append(item)
-    return result
-
-original = [1, 2, 2, 3, 3, 3]
-alias = original          # Alias, NOT a copy
-unique = remove_duplicates(alias)
-# original is still [1, 2, 2, 3, 3, 3] — but only because we didn't mutate
-# If remove_duplicates modified the input, original would be affected too
-```
-
-```rust
-use std::collections::HashSet;
-
-// Rust — ownership prevents accidental aliasing
-fn remove_duplicates(items: &[i32]) -> Vec<i32> {
-    let mut seen = HashSet::new();
-    items.iter()
-        .filter(|&&item| seen.insert(item))
-        .copied()
-        .collect()
-}
-
-let original = vec![1, 2, 2, 3, 3, 3];
-let unique = remove_duplicates(&original); // Borrows — can't modify
-// original is guaranteed unchanged — compiler prevented mutation via &
+→ freed at refcount 0      → freed when the owner goes out of scope
+→ copy with                → copy with x.clone()
+   copy.deepcopy(x)
 ```
 
 ***
@@ -189,23 +160,114 @@ let unique = remove_duplicates(&original); // Borrows — can't modify
 ## Borrowing and Lifetimes
 
 ### Borrowing = Lending a Book
-```rust
+```text
 Think of ownership like a physical book:
 
-Python:  Everyone has a photocopy (shared references + GC)
-Rust:    One person owns the book. Others can:
-         - &book     = look at it (immutable borrow, many allowed)
-         - &mut book = write in it (mutable borrow, exclusive)
+Python:  Everyone holds the same book, and anyone can write in it
+Rust:    One person owns the book. They can:
+         - &book     = let others look at it (shared borrow, many allowed)
+         - &mut book = let ONE other person write in it (exclusive borrow)
          - book      = give it away (move)
 ```
 
+### `&` — Look, Don't Touch
+
+`&scores` lends the list. The function can read it, and the caller still owns it afterwards.
+In a signature, `&[i32]` means "a borrowed view of a list of `i32`".
+
+```python
+# Python — nothing in the signature says "I only read this"
+def average(scores):
+    return sum(scores) / len(scores)
+
+scores = [90, 72, 84]
+print(average(scores))   # 82.0
+print(scores)            # [90, 72, 84]
+```
+
+```rust
+// Rust — & in the signature says "I only read this"
+fn average(scores: &[i32]) -> f64 {
+    let mut total = 0;
+    for score in scores {
+        total += score;
+    }
+    total as f64 / scores.len() as f64
+}
+
+let scores = vec![90, 72, 84];
+println!("{}", average(&scores));  // 82 — lent, not given away
+println!("{scores:?}");            // ✅ [90, 72, 84] — still ours
+```
+
+### When Python's Sharing Model Causes Bugs
+
+```python
+# Python — the function quietly reorders the caller's list
+def ranked(scores):
+    scores.sort(reverse=True)
+    return scores
+
+scores = [72, 95, 88]     # in order of arrival
+print(ranked(scores))     # [95, 88, 72]
+print(scores)             # [95, 88, 72] — the order of arrival is gone!
+```
+
+```rust
+// Rust — borrowing with & means the function cannot change your list
+fn ranked(scores: &[i32]) -> Vec<i32> {
+    // scores.sort();  // ❌ E0596: cannot borrow `*scores` as mutable
+    let mut sorted = scores.to_vec();  // so we must make our own copy
+    sorted.sort();
+    sorted.reverse();
+    sorted
+}
+
+let scores = vec![72, 95, 88];
+println!("{:?}", ranked(&scores));  // [95, 88, 72]
+println!("{scores:?}");             // ✅ [72, 95, 88] — guaranteed unchanged
+```
+
+### `&mut` — Look and Change
+
+If a function *should* change your value, lend it with `&mut`. You must write it on both sides,
+so a reader of the call can see that the list may change.
+
+```python
+# Python — the call looks the same whether or not the list changes
+def add_bonus(scores):
+    for i in range(len(scores)):
+        scores[i] += 5
+    scores.append(100)
+
+scores = [70, 80]
+add_bonus(scores)
+print(scores)            # [75, 85, 100]
+```
+
+```rust
+// Rust — &mut in the signature AND in the call
+fn add_bonus(scores: &mut Vec<i32>) {
+    for score in scores.iter_mut() {  // lend each number, one at a time
+        *score += 5;                  // * = the value behind the reference
+    }
+    scores.push(100);
+}
+
+let mut scores = vec![70, 80];  // must be `mut` to be lent as &mut
+add_bonus(&mut scores);         // Lend it temporarily
+println!("{scores:?}");         // [75, 85, 100] — still ours
+```
+
 ### Borrowing Rules
+
+At any moment you can have many readers, or one writer, but never both.
 
 ```mermaid
 flowchart TD
     R["Borrowing Rules"] --> IMM["✅ Many &T<br/>(shared/immutable)"]
     R --> MUT["✅ One &mut T<br/>(exclusive/mutable)"]
-    R --> CONFLICT["❌ &T + &mut T<br/>(NEVER at same time)"]
+    R --> CONFLICT["❌ &T + &mut T<br/>(while both are still in use)"]
     IMM --> SAFE["Multiple readers, safe"]
     MUT --> SAFE2["Single writer, safe"]
     CONFLICT --> ERR["Compile error!"]
@@ -215,95 +277,289 @@ flowchart TD
     style ERR fill:#f8d7da,stroke:#dc3545
 ```
 
-```rust
-// Rule 1: You can have MANY immutable borrows OR ONE mutable borrow (not both)
+### A Borrow Ends at Its Last Use
 
+How long does a borrow last? Not until the closing brace, but **until the last line that uses it**.
+So the order of your lines matters:
+
+```rust
 let mut data = vec![1, 2, 3];
 
-// Multiple immutable borrows — fine
-let a = &data;
-let b = &data;
-println!("{:?} {:?}", a, b);  // ✅
+let a = &data;            // a: borrow starts
+let b = &data;            // b: a second reader is fine
+println!("{a:?} {b:?}");  // last use of a and b: both borrows end here
 
-// Mutable borrow — must be exclusive
-let c = &mut data;
-c.push(4);
-// println!("{:?}", a);  // ❌ Error: can't use immutable borrow while mutable exists
+let c = &mut data;        // ✅ nobody is reading any more
+c.push(4);                // last use of c
+println!("{data:?}");     // ✅ [1, 2, 3, 4]
+```
 
-// This prevents data races at compile time!
-// Python has no equivalent — it's why Python dict modified-during-iteration crashes at runtime.
+Use `a` once more after the change, and its borrow stretches over it. That is an error (E0502):
+
+```text
+                          compiles              does not compile
+
+let a = &data;            ┬ a reads             ┬ a reads
+println!("{a:?}");        ┴ last use            │
+data.push(4);             ─ free to change      ✗ change while a still reads
+println!("{a:?}");                              ┴ last use
+```
+
+Python has no such rule, so changing a list while you read it goes wrong at run time:
+
+```python
+# Python — remove the even numbers
+numbers = [1, 2, 2, 3]
+for n in numbers:
+    if n % 2 == 0:
+        numbers.remove(n)
+print(numbers)           # [1, 2, 3] — one 2 was skipped, and no error!
+```
+
+```rust,compile_fail,E0502
+// Rust — the loop is still reading `numbers`, so changing it does not compile
+let mut numbers = vec![1, 2, 2, 3];
+for n in &numbers {
+    if n % 2 == 0 {
+        numbers.pop();   // ❌ E0502
+    }
+}
+```
+
+With a `dict`, Python does notice, and raises a `RuntimeError`. The same Rust rule also prevents
+data races between threads (Ch. 17).
+
+### Returning References
+
+A function can return a reference, as long as it points into something the caller still owns:
+
+```rust
+fn first_word(s: &str) -> &str {
+    s.split_whitespace().next().unwrap_or("")  // "" if there is no word
+}
+
+let sentence = String::from("hello big world");
+let word = first_word(&sentence);  // word borrows from sentence
+println!("{word}");                // hello
+```
+
+It cannot return a reference to its own local variable, because that is freed when the function ends.
+Return the value itself, and ownership moves to the caller:
+
+```rust
+// fn make_name() -> &String { ... }  // ❌ E0106: nothing for it to borrow from
+fn make_name() -> String {
+    let name = String::from("Alice");
+    name  // moved out to the caller, not copied
+}
+
+println!("{}", make_name());  // Alice
 ```
 
 ### Lifetimes — A Brief Introduction
+
+A *lifetime* is the stretch of code in which a reference is valid. Usually the compiler works it out:
+in `first_word` there is one input, so the result must borrow from it. With two inputs it cannot know
+which one you return, and it asks (`E0106: missing lifetime specifier`). You answer by giving
+the link a name, `'a`:
+
 ```rust
-// Lifetimes answer: "How long does this reference live?"
-// Usually the compiler infers them. You rarely write them explicitly.
-
-// Simple case — compiler handles it:
-fn first_word(s: &str) -> &str {
-    s.split_whitespace().next().unwrap_or("")
-}
-// The compiler knows: the returned &str lives as long as the input &str
-
-// When you need explicit lifetimes (rare):
 fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
     if a.len() > b.len() { a } else { b }
 }
-// 'a says: "the return value lives as long as both inputs"
+// 'a says: "the result is only usable while both inputs are still alive"
+// It changes nothing at run time.
+
+let long = String::from("a long sentence");
+let short = String::from("short");
+println!("{}", longest(&long, &short));  // a long sentence
+```
+
+The compiler then holds the caller to it:
+
+```rust,compile_fail,E0597
+# fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
+#     if a.len() > b.len() { a } else { b }
+# }
+let long = String::from("a long sentence");
+let result;
+{
+    let short = String::from("short");
+    result = longest(&long, &short);  // ❌ E0597: `short` does not live long enough
+}                                     // short is freed here...
+println!("{result}");                 // ...but result might point to it
 ```
 
 > **For Python developers**: Don't worry about lifetimes initially. The compiler will
-> tell you when you need them, and 95% of the time it infers them automatically.
-> Think of lifetime annotations as hints you give the compiler when it can't figure
-> out the relationships on its own.
+> tell you when you need them, and most of the time it infers them automatically.
+> An annotation never makes a value live longer. It only describes which references belong together.
 
 ***
 
-## Smart Pointers
+## The Errors You Will Meet
 
-For cases where single ownership is too restrictive, Rust provides smart pointers.
-These are closer to Python's reference model — but explicit and opt-in.
+You will see these four errors often in your first weeks. Each one comes from a habit that is fine in Python.
+Read the first line, then the underlined lines from top to bottom: they tell the story in order.
+`rustc --explain E0382` prints a longer explanation, also offline.
 
-```rust
-// Box<T> — heap allocation with single owner (like Python's normal allocation)
-let boxed = Box::new(42);  // Heap-allocated i32
+### E0382: You Used a Value After Giving It Away
 
-// Rc<T> — reference counted (like Python's refcount!)
-use std::rc::Rc;
-let shared = Rc::new(vec![1, 2, 3]);
-let clone1 = Rc::clone(&shared);  // Increment refcount
-let clone2 = Rc::clone(&shared);  // Increment refcount
-// All three point to the same Vec. When all are dropped, Vec is freed.
-// Similar to Python's reference counting, but Rc does NOT handle cycles —
-// use Weak<T> to break cycles (Python's GC handles cycles automatically)
+**The Python habit**: pass a list to a function and carry on using it.
 
-// Arc<T> — atomic reference counting (Rc for multi-threaded code)
-use std::sync::Arc;
-let thread_safe = Arc::new(vec![1, 2, 3]);
-// Use Arc when sharing across threads (Rc is single-threaded)
+```rust,compile_fail,E0382
+fn total(scores: Vec<i32>) -> i32 {
+    scores.iter().sum()
+}
 
-// RefCell<T> — runtime borrow checking (like Python's "anything goes" model)
-use std::cell::RefCell;
-let cell = RefCell::new(42);
-*cell.borrow_mut() = 99;  // Mutable borrow at runtime (panics if double-borrowed)
+fn main() {
+    let scores = vec![90, 72, 85];
+    let sum = total(scores);
+    println!("{scores:?} add up to {sum}");
+}
 ```
 
-### When to Use Each
+```text
+error[E0382]: borrow of moved value: `scores`
+6 |     let scores = vec![90, 72, 85];
+  |         ------ move occurs because `scores` has type `Vec<i32>`, which does not implement the `Copy` trait
+7 |     let sum = total(scores);
+  |                     ------ value moved here
+8 |     println!("{scores:?} add up to {sum}");
+  |                ^^^^^^ value borrowed here after move
+```
 
-| Smart Pointer | Python Analogy | Use Case |
-|---------------|----------------|----------|
-| `Box<T>` | Normal allocation | Large data, recursive types, trait objects |
-| `Rc<T>` | Python's default refcount | Shared ownership, single-threaded |
-| `Arc<T>` | Thread-safe refcount | Shared ownership, multi-threaded |
-| `RefCell<T>` | Python's "just mutate it" | Interior mutability (escape hatch) |
-| `Rc<RefCell<T>>` | Python's normal object model | Shared + mutable (graph structures) |
+**The fix**: lend it. The function only reads, so change its signature to `fn total(scores: &[i32]) -> i32`
+and call `total(&scores)`.
 
-> **Key insight**: `Rc<RefCell<T>>` gives you Python-like semantics (shared, mutable data)
-> but you have to opt in explicitly. Rust's default (owned, moved) is faster and avoids
-> the overhead of reference counting. For graph-like structures with cycles, use `Weak<T>`
-> to break reference loops — unlike Python, Rust's `Rc` has no cycle collector.
+The compiler also suggests `scores.clone()`. That works, but it copies the whole list only to read it.
+Try `&` first. A loop can move too: `for s in scores` uses the list up, `for s in &scores` does not.
 
-> 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) covers `Arc<Mutex<T>>` for multi-threaded shared state.
+### E0502: You Changed Something While Looking at It
+
+**The Python habit**: keep an item from a list, change the list, then use the item.
+
+```rust,compile_fail,E0502
+fn main() {
+    let mut names = vec![String::from("Alice"), String::from("Bob")];
+    let first = &names[0];
+    names.push(String::from("Charlie"));
+    println!("{first}");
+}
+```
+
+```text
+error[E0502]: cannot borrow `names` as mutable because it is also borrowed as immutable
+3 |     let first = &names[0];
+  |                  ----- immutable borrow occurs here
+4 |     names.push(String::from("Charlie"));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+5 |     println!("{first}");
+  |                ----- immutable borrow later used here
+```
+
+Why so strict? To grow, a `Vec` may have to move its items to a bigger block of memory, and `first`
+would then point to freed memory.
+
+**The fix**: finish looking before you change, or keep a copy of the one item you need.
+
+```rust
+fn main() {
+    let mut names = vec![String::from("Alice"), String::from("Bob")];
+    let first = names[0].clone();  // our own String: names is not borrowed
+    names.push(String::from("Charlie"));
+    println!("{first}, and {} names", names.len());  // Alice, and 3 names
+}
+```
+
+### E0499: You Made Two Writers
+
+**The Python habit**: two names for one list, and changes through both.
+
+```rust,compile_fail,E0499
+fn main() {
+    let mut tags = vec![String::from("rust")];
+    let mine = &mut tags;
+    let yours = &mut tags;
+    mine.push(String::from("python"));
+    yours.push(String::from("sql"));
+}
+```
+
+```text
+error[E0499]: cannot borrow `tags` as mutable more than once at a time
+3 |     let mine = &mut tags;
+  |                --------- first mutable borrow occurs here
+4 |     let yours = &mut tags;
+  |                 ^^^^^^^^^ second mutable borrow occurs here
+5 |     mine.push(String::from("python"));
+  |     ---- first borrow later used here
+```
+
+**The fix**: one writer at a time. Often you do not need the extra names at all: call `tags.push(...)` twice.
+
+You get the same error for `&mut scores[0]` and `&mut scores[1]` together, because the compiler
+does not compare the indexes. Write `scores[0] -= 5; scores[1] += 5;` instead.
+
+### E0507: You Took a Value Out of Something You Don't Own
+
+**The Python habit**: `first = names[0]`, which just makes another reference.
+
+```rust,compile_fail,E0507
+fn main() {
+    let names = vec![String::from("Alice"), String::from("Bob")];
+    let first = names[0];
+    println!("{first}");
+}
+```
+
+```text
+error[E0507]: cannot move out of index of `Vec<String>`
+3 |     let first = names[0];
+  |                 ^^^^^^^^ move occurs because value has type `String`, which does not implement the `Copy` trait
+```
+
+Moving the `String` out would leave a hole in the list. With a `Vec<i32>` the same line is fine,
+because an `i32` is simply copied.
+
+**The fix**: choose what you meant.
+
+```rust
+fn main() {
+    let mut names = vec![String::from("Alice"), String::from("Bob")];
+
+    let look = &names[0];           // look at it
+    println!("{look}");             // Alice
+    let copy = names[0].clone();    // get a second one
+    println!("{copy}");             // Alice
+    let taken = names.remove(0);    // take it out of the list
+    println!("{taken} {names:?}");  // Alice ["Bob"]
+}
+```
+
+***
+
+## What Should My Function Take?
+
+When you write a signature, ask what the function does with the value:
+
+| My function... | Take | Example | The caller writes |
+|----------------|------|---------|-------------------|
+| reads a number, `bool` or `char` | the value | `fn double(n: i32)` | `double(n)` |
+| reads text | `&str` | `fn greet(name: &str)` | `greet(&name)` |
+| reads a list | `&[T]` | `fn total(scores: &[i32])` | `total(&scores)` |
+| reads anything else | `&T` | `fn show(when: &(i32, String))` | `show(&when)` |
+| changes the caller's value | `&mut T` | `fn add_bonus(scores: &mut Vec<i32>)` | `add_bonus(&mut scores)` |
+| keeps the value or uses it up | `T` | `fn store(name: String)` | `store(name)` |
+
+And for the result: when in doubt, return an owned value (`String`, `Vec<i32>`).
+Return a reference only when it points into one of the inputs.
+
+> **Key insight**: The signature is a promise. `&` says "I only look", `&mut` says "I will change it",
+> and a plain type says "it is mine now". In Python you would have to read the function body, or trust the docstring.
+
+Sometimes one owner is not enough, and Ch. 15 covers the tools for that: `Box`, `Rc`, `RefCell` and lifetimes in structs.
+
+> 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) shows what these rules do for you when several threads share data.
 
 ---
 
@@ -312,9 +568,10 @@ let cell = RefCell::new(42);
 <details>
 <summary><strong>🏋️ Exercise: Spot the Borrow Checker Error</strong> (click to expand)</summary>
 
-**Challenge**: The following code has 3 borrow checker errors. Identify each one and fix them without using `.clone()`:
+**Challenge**: The compiler reports 2 errors in the following code. Identify each one and fix them without using `.clone()`.
+Your second fix will probably cause a new error, so follow that one to the end as well:
 
-```rust
+```rust,compile_fail,E0502,E0507
 fn main() {
     let mut names = vec!["Alice".to_string(), "Bob".to_string()];
     let first = &names[0];
@@ -338,7 +595,7 @@ fn main() {
     let mut names = vec!["Alice".to_string(), "Bob".to_string()];
     let first = &names[0];
     println!("First: {first}"); // Use borrow BEFORE mutating
-    names.push("Charlie".to_string()); // Now safe — no live immutable borrow
+    names.push("Charlie".to_string()); // Now safe — nobody is reading any more
 
     let greeting = make_greeting(&names[0]); // Pass reference, not owned
     println!("{greeting}");
@@ -350,13 +607,12 @@ fn make_greeting(name: &str) -> String { // Accept &str, not String
 ```
 
 **Errors fixed**:
-1. **Immutable borrow + mutation**: `first` borrows `names`, then `push` mutates it. Fix: use `first` before pushing.
-2. **Move out of Vec**: `names[0]` tries to move a String out of Vec (not allowed). Fix: borrow with `&names[0]`.
-3. **Function takes ownership**: `make_greeting(String)` consumes the value. Fix: take `&str` instead.
+1. **E0502, change while reading**: `first` borrows `names`, then `push` changes it. Fix: use `first` before pushing.
+2. **E0507, move out of a Vec**: `names[0]` tries to move a String out of the Vec. Fix: borrow with `&names[0]`.
+3. **E0308, the follow-up**: now the compiler says ``expected `String`, found `&String` ``, because `make_greeting`
+   still asks for ownership. It only reads the name, so it should take `&str`.
 
 </details>
 </details>
 
 ***
-
-
