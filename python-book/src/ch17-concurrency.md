@@ -455,7 +455,7 @@ An atomic counter looks like `counter.fetch_add(1, Ordering::Relaxed)`. The `Ord
 the memory *around* it: `Relaxed` is fine for a plain counter, and `SeqCst` is the strictest, so choose that when in doubt.
 
 Threads are for *computing* at the same time. For *waiting* on many things at once, such as network requests, both languages have
-`async`/`await`, and CPU-heavy work blocks the event loop in both. That is the subject of Ch. 18.
+`async`/`await`, and CPU-heavy work blocks the event loop in both. That is the subject of [Ch. 18](ch18-async.md).
 
 ---
 

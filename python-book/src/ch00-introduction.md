@@ -118,10 +118,13 @@ systems language with compile-time memory safety.
 
 ### Part IV — Concurrency
 
-#### 17. Concurrency 🔴
+#### 17. Threads 🔴
 - [Parallel Threads and the GIL](ch17-concurrency.md#no-gil-true-parallelism)
 - [Sharing Data That Changes](ch17-concurrency.md#sharing-data-that-changes)
 - [Which Tool When?](ch17-concurrency.md#which-tool-when)
+
+#### 18. Async 🔴
+- [async/await vs asyncio](ch18-async.md)
 
 ### Part V — Rust and Python Together
 

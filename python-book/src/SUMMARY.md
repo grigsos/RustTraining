@@ -35,7 +35,8 @@
 
 # Part IV — Concurrency
 
-- [17. Concurrency](ch17-concurrency.md)
+- [17. Threads](ch17-concurrency.md)
+- [18. Async](ch18-async.md)
 
 ---
 
