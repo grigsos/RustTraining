@@ -1,7 +1,7 @@
 ## Conditional Statements
 
-> **What you'll learn:** `if`/`else` without parentheses (but with braces), `loop`/`while`/`for` vs Python's iteration model,
-> expression blocks (everything returns a value), and function signatures with mandatory return types.
+> **What you'll learn:** `if`/`else` without parentheses (but with braces), expression blocks (`if` and `match` return a value),
+> `loop`/`while`/`for` vs Python's iteration model, and function signatures with mandatory types.
 >
 > **Difficulty:** 🟢 Beginner
 
@@ -9,19 +9,20 @@
 
 ```python
 # Python
+temperature = 72
+
 if temperature > 100:
     print("Too hot!")
 elif temperature < 0:
     print("Too cold!")
 else:
     print("Just right")
-
-# Ternary
-status = "hot" if temperature > 100 else "ok"
 ```
 
 ```rust
 // Rust — braces required, no colons, `else if` not `elif`
+let temperature = 72;
+
 if temperature > 100 {
     println!("Too hot!");
 } else if temperature < 0 {
@@ -29,26 +30,23 @@ if temperature > 100 {
 } else {
     println!("Just right");
 }
-
-// if is an EXPRESSION — returns a value (like Python ternary, but more powerful)
-let status = if temperature > 100 { "hot" } else { "ok" };
 ```
 
 ### Important Differences
 ```rust
-// 1. Condition must be a bool — no truthy/falsy
+// Condition must be a bool — no truthy/falsy
 let x = 42;
-// if x { }          // ❌ Error: expected bool, found integer
+// if x { }          // ❌ Error: expected `bool`, found integer
 if x != 0 { }        // ✅ Explicit comparison required
 
-// In Python, these are all truthy/falsy:
+// In Python, these are all falsy:
 // if []:      → False    (empty list)
 // if "":      → False    (empty string)
 // if 0:       → False    (zero)
 // if None:    → False
 
 // In Rust, ONLY bool works in conditions:
-let items: Vec<i32> = vec![];
+let items: Vec<i32> = vec![];   // Vec = Rust's list, see Ch. 9
 // if items { }           // ❌ Error
 if !items.is_empty() { }  // ✅ Explicit check
 
@@ -59,140 +57,31 @@ if !name.is_empty() { }    // ✅ Explicit check
 
 ***
 
-## Loops and Iteration
-
-### for Loops
-```python
-# Python
-for i in range(5):
-    print(i)
-
-for item in ["a", "b", "c"]:
-    print(item)
-
-for i, item in enumerate(["a", "b", "c"]):
-    print(f"{i}: {item}")
-
-for key, value in {"x": 1, "y": 2}.items():
-    print(f"{key} = {value}")
-```
-
-```rust
-// Rust
-for i in 0..5 {                           // range(5) → 0..5
-    println!("{}", i);
-}
-
-for item in ["a", "b", "c"] {             // Direct iteration
-    println!("{}", item);
-}
-
-for (i, item) in ["a", "b", "c"].iter().enumerate() {  // enumerate()
-    println!("{}: {}", i, item);
-}
-
-// HashMap iteration
-use std::collections::HashMap;
-let map = HashMap::from([("x", 1), ("y", 2)]);
-for (key, value) in &map {                // & borrows the map
-    println!("{} = {}", key, value);
-}
-```
-
-### Range Syntax
-```rust
-Python:              Rust:               Notes:
-range(5)             0..5                Half-open (excludes end)
-range(1, 10)         1..10               Half-open
-range(1, 11)         1..=10              Inclusive (includes end)
-range(0, 10, 2)      (0..10).step_by(2)  Step (method, not syntax)
-```
-
-### while Loops
-```python
-# Python
-count = 0
-while count < 5:
-    print(count)
-    count += 1
-
-# Infinite loop
-while True:
-    data = get_input()
-    if data == "quit":
-        break
-```
-
-```rust
-// Rust
-let mut count = 0;
-while count < 5 {
-    println!("{}", count);
-    count += 1;
-}
-
-// Infinite loop — use `loop`, not `while true`
-loop {
-    let data = get_input();
-    if data == "quit" {
-        break;
-    }
-}
-
-// loop can return a value! (unique to Rust)
-let result = loop {
-    let input = get_input();
-    if let Ok(num) = input.parse::<i32>() {
-        break num;  // `break` with a value — like return for loops
-    }
-    println!("Not a number, try again");
-};
-```
-
-### List Comprehensions vs Iterator Chains
-```python
-# Python — list comprehensions
-squares = [x ** 2 for x in range(10)]
-evens = [x for x in range(20) if x % 2 == 0]
-pairs = [(x, y) for x in range(3) for y in range(3)]
-```
-
-```rust
-// Rust — iterator chains (.map, .filter, .collect)
-let squares: Vec<i32> = (0..10).map(|x| x * x).collect();
-let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();
-let pairs: Vec<(i32, i32)> = (0..3)
-    .flat_map(|x| (0..3).map(move |y| (x, y)))
-    .collect();
-
-// These are LAZY — nothing runs until .collect()
-// Python comprehensions are eager (run immediately)
-// Rust iterators can be more efficient for large datasets
-```
-
-***
-
 ## Expression Blocks
 
-Everything in Rust is an expression (or can be). This is a big shift from Python,
-where `if`/`for` are statements.
+Most things in Rust are expressions: `if`, `match`, `loop` and plain `{ }` blocks all give
+a value. This is a big shift from Python, where `if` and `match` are statements.
 
 ```python
-# Python — if is a statement (except ternary)
-if condition:
-    result = "yes"
+# Python — if is a statement (except the ternary)
+temperature = 72
+
+if temperature > 100:
+    status = "hot"
 else:
-    result = "no"
+    status = "ok"
 
 # Or ternary (limited to one expression):
-result = "yes" if condition else "no"
+status = "hot" if temperature > 100 else "ok"
 ```
 
 ```rust
-// Rust — if is an expression (returns a value)
-let result = if condition { "yes" } else { "no" };
+// Rust — if is an expression, so there is no separate ternary
+let temperature = 72;
 
-// Blocks are expressions — the last line (without semicolon) is the return value
+let status = if temperature > 100 { "hot" } else { "ok" };
+
+// Blocks are expressions — the last line (without semicolon) is the value
 let value = {
     let x = 5;
     let y = 10;
@@ -204,8 +93,10 @@ let description = match temperature {
     t if t > 100 => "boiling",
     t if t > 50 => "hot",
     t if t > 20 => "warm",
-    _ => "cold",
+    _ => "cold",             // `_` matches anything, like Python's `case _:`
 };
+
+println!("{status}, {value}, {description}");  // ok, 15, hot
 ```
 
 The following diagram illustrates the core difference between Python's statement-based and Rust's expression-based control flow:
@@ -234,19 +125,143 @@ flowchart LR
 > is the block's return value. Adding a semicolon makes it a statement (returns `()`).
 > This trips up Python developers initially — it's like an implicit `return`.
 
+One semicolon too many is probably the first compiler error you will meet:
+
+```rust,compile_fail,E0308
+fn add_one(x: i32) -> i32 {
+    x + 1;    // ❌ Error: expected `i32`, found `()`
+}             //    help: remove this semicolon to return this value
+```
+
+> 📌 **See also**: [Ch. 8 — Enums and Pattern Matching](ch08-enums-and-pattern-matching.md) shows what else `match` can do.
+
+***
+
+## Loops and Iteration
+
+### for Loops
+```python
+# Python
+for i in range(5):
+    print(i)
+
+items = ["a", "b", "c"]
+for item in items:
+    print(item)
+
+for i, item in enumerate(items):
+    print(f"{i}: {item}")
+
+for key, value in {"x": 1, "y": 2}.items():
+    print(f"{key} = {value}")
+```
+
+```rust
+// Rust
+use std::collections::HashMap;
+
+for i in 0..5 {                           // range(5) → 0..5
+    println!("{i}");                      // like an f-string, but plain names only
+}
+
+let items = vec!["a", "b", "c"];
+for item in &items {                      // `&` = just looking; without it the loop uses up the list (Ch. 6)
+    println!("{item}");
+}
+
+for (i, item) in items.iter().enumerate() {  // enumerate()
+    println!("{i}: {item}");
+}
+
+// HashMap iteration
+let map = HashMap::from([("x", 1), ("y", 2)]);
+for (key, value) in &map {                // Order is NOT preserved, unlike dict
+    println!("{key} = {value}");
+}
+```
+
+### Range Syntax
+
+| Python | Rust | Notes |
+|--------|------|-------|
+| `range(5)` | `0..5` | Half-open (excludes end) |
+| `range(1, 10)` | `1..10` | Half-open |
+| `range(1, 11)` | `1..=10` | Inclusive (includes end) |
+| `range(0, 10, 2)` | `(0..10).step_by(2)` | Step (method, not syntax) |
+| `range(9, -1, -1)` | `(0..10).rev()` | Backwards (`10..0` is simply empty) |
+
+### while Loops
+```python
+# Python
+count = 0
+while count < 5:
+    print(count)
+    count += 1
+
+# Infinite loop
+n = 1
+while True:
+    if n * n > 50:
+        square = n * n  # Save the result, then leave
+        break
+    n += 1
+
+print(square)  # 64
+```
+
+```rust
+// Rust
+let mut count = 0;
+while count < 5 {
+    println!("{count}");
+    count += 1;
+}
+
+// Infinite loop — use `loop`, not `while true`
+let mut n = 1;
+let square = loop {     // loop can return a value! (Python can't do this)
+    if n * n > 50 {
+        break n * n;    // `break` with a value — like return for loops
+    }
+    n += 1;
+};
+
+println!("{square}");   // 64
+```
+
+A plain `break;` and `continue;` work just as they do in Python.
+
+### List Comprehensions vs Iterator Chains
+
+Rust has no comprehension syntax. You chain methods instead. Here is a first taste:
+
+```python
+# Python — list comprehensions
+squares = [x**2 for x in range(10)]
+evens = [x for x in range(20) if x % 2 == 0]
+```
+
+```rust
+// Rust — iterator chains (.map, .filter, .collect)
+let squares: Vec<i32> = (0..10).map(|x| x * x).collect();        // |x| x * x is a lambda
+let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();  // collect() builds the Vec
+```
+
+> 📌 **See also**: [Ch. 14 — Closures and Iterators](ch14-closures-and-iterators.md) covers closures, laziness and longer chains.
+
 ***
 
 ## Functions and Type Signatures
 
-### Python Functions
+### Function Signatures
 ```python
-# Python — types optional, dynamic dispatch
+# Python — types are optional hints, not enforced at runtime
 def greet(name: str, greeting: str = "Hello") -> str:
     return f"{greeting}, {name}!"
 
-# Default args, *args, **kwargs
-def flexible(*args, **kwargs):
-    pass
+# *args (and **kwargs)
+def sum_all(*numbers):
+    return sum(numbers)
 
 # First-class functions
 def apply(f, x):
@@ -255,30 +270,38 @@ def apply(f, x):
 result = apply(lambda x: x * 2, 5)  # 10
 ```
 
-### Rust Functions
 ```rust
-// Rust — types REQUIRED on function signatures, no defaults
+// Rust — parameter types REQUIRED, no defaults
 fn greet(name: &str, greeting: &str) -> String {
-    format!("{}, {}!", greeting, name)
+    format!("{greeting}, {name}!")
 }
 
-// No default arguments — use builder pattern or Option
+// No default arguments — one way is an Option (Some(value) or None, see Ch. 8)
 fn greet_with_default(name: &str, greeting: Option<&str>) -> String {
     let greeting = greeting.unwrap_or("Hello");
-    format!("{}, {}!", greeting, name)
+    format!("{greeting}, {name}!")
 }
 
 // No *args/**kwargs — use slices or structs
-fn sum_all(numbers: &[i32]) -> i32 {
+fn sum_all(numbers: &[i32]) -> i32 {    // &[i32] = a view of a list of i32
     numbers.iter().sum()
 }
 
-// First-class functions and closures
-fn apply(f: fn(i32) -> i32, x: i32) -> i32 {
+// No return value? Leave out the `->`
+fn log(message: &str) {
+    println!("[log] {message}");
+}
+
+// First-class functions: `impl Fn` accepts any function or closure (Ch. 14)
+fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 {
     f(x)
 }
 
 let result = apply(|x| x * 2, 5);  // 10
+# assert_eq!(result, 10);
+# assert_eq!(greet_with_default("Ada", None), greet("Ada", "Hello"));
+# assert_eq!(sum_all(&[1, 2, 3]), 6);
+# log("done");
 ```
 
 ### Return Values
@@ -294,11 +317,12 @@ def divide(a, b):
 // Rust — last expression is the return value (no semicolon)
 fn divide(a: f64, b: f64) -> Option<f64> {
     if b == 0.0 {
-        None              // Early return (could also write `return None;`)
-    } else {
-        Some(a / b)       // Last expression — implicit return
+        return None;    // Early return — this one needs the `return` keyword
     }
+    Some(a / b)         // Last expression — implicit return
 }
+# assert_eq!(divide(1.0, 0.0), None);
+# assert_eq!(divide(6.0, 2.0), Some(3.0));
 ```
 
 ### Multiple Return Values
@@ -313,34 +337,16 @@ lo, hi = min_max([3, 1, 4, 1, 5])
 ```rust
 // Rust — return a tuple (same concept!)
 fn min_max(numbers: &[i32]) -> (i32, i32) {
-    let min = *numbers.iter().min().unwrap();
-    let max = *numbers.iter().max().unwrap();
+    let min = *numbers.iter().min().unwrap();  // unwrap() crashes if the list is empty,
+    let max = *numbers.iter().max().unwrap();  // just as Python's min([]) raises (Ch. 10)
     (min, max)
 }
 
 let (lo, hi) = min_max(&[3, 1, 4, 1, 5]);
+# assert_eq!((lo, hi), (1, 5));
 ```
 
-### Methods: self vs &self vs &mut self
-```rust
-// In Python, `self` is always a mutable reference to the object.
-// In Rust, you choose:
-
-impl MyStruct {
-    fn new() -> Self { ... }                // No self — "static method" / "classmethod"
-    fn read_only(&self) { ... }             // &self — borrows immutably (can't modify)
-    fn modify(&mut self) { ... }            // &mut self — borrows mutably (can modify)
-    fn consume(self) { ... }                // self — takes ownership (object is moved)
-}
-
-// Python equivalent:
-// class MyStruct:
-//     @classmethod
-//     def new(cls): ...                    # No instance needed
-//     def read_only(self): ...             # All three are the same in Python:
-//     def modify(self): ...                # Python self is always mutable
-//     def consume(self): ...               # Python never "consumes" self
-```
+> 📌 **See also**: Ch. 7 covers methods, and what Python's `self` turns into.
 
 ---
 
@@ -350,6 +356,8 @@ impl MyStruct {
 <summary><strong>🏋️ Exercise: FizzBuzz with Expressions</strong> (click to expand)</summary>
 
 **Challenge**: Write FizzBuzz for 1..=30 using Rust's expression-based `match`. Each number should print "Fizz", "Buzz", "FizzBuzz", or the number. Use `match (n % 3, n % 5)` as the expression.
+
+**Hint**: You can match both numbers of the pair at once, and `_` means "anything". The first arm is `(0, 0) => String::from("FizzBuzz"),`.
 
 <details>
 <summary>🔑 Solution</summary>
@@ -368,7 +376,7 @@ fn main() {
 }
 ```
 
-**Key takeaway**: `match` is an expression that returns a value — no need for `if/elif/else` chains. The `_` wildcard replaces Python's `case _:` default.
+**Key takeaway**: `match` is an expression that returns a value — no need for `if/elif/else` chains. The `_` wildcard works like Python's `case _:`.
 
 </details>
 </details>

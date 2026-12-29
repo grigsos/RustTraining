@@ -17,6 +17,7 @@
 # Part II — Thinking in Rust
 
 - [6. Ownership and Borrowing](ch06-ownership-and-borrowing.md)
+- [7. Structs and Methods](ch07-structs-and-methods.md)
 - [8. Enums and Pattern Matching](ch08-enums-and-pattern-matching.md)
 - [9. Data Structures and Collections](ch09-data-structures-and-collections.md)
 - [10. Error Handling](ch10-error-handling.md)
