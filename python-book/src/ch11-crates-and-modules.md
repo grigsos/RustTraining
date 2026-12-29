@@ -63,7 +63,8 @@ fn main() {
 
 There are three rules:
 
-1. Everything is private until you write `pub`: functions, structs, modules, and each field separately.
+1. Functions, structs, enums, modules and struct fields are private until you write `pub`, each field separately.
+   The variants of a `pub enum` are public automatically.
 2. "Private" means private to the **module**, not to the struct. All code in the same module can see it.
 3. Modules nested inside can see it too. A child sees its parent's private items, but not the other way round.
 
@@ -122,7 +123,7 @@ from .helpers import format_name  # Re-export: a shorter path for users
 mod models;                     // Look for src/models.rs
 mod utils;                      // Look for src/utils.rs
 
-use crate::models::user::User;
+use crate::models::user::User;  // crate = this program; the path starts at main.rs
 
 // In src/models.rs:
 pub mod product;                // Look for src/models/product.rs
@@ -157,10 +158,10 @@ graph TD
 
 **`mod` is not `import`.** This is the classic trap. `mod` says "this file is part of my program",
 and you write it once per file, in the parent. `use` says "let me call this by a shorter name",
-and you write it wherever you like. A file that no `mod` mentions is not compiled at all.
+and you write it wherever you like. Apart from the crate root, a file that no `mod` mentions is not compiled at all.
 
-`use` also runs no code. In Python, `import` executes the module, so import order and circular
-imports can bite you (one reason 3.15 added `lazy import`). In Rust, two modules of the same crate can `use` each other freely.
+`use` also runs no code. In Python, the first `import` executes the module, so imports cost startup time
+(3.15 added `lazy import` for that), and import order and circular imports can bite you. In Rust, two modules of the same crate can `use` each other freely.
 
 > **Older layout**: In many projects you will see `utils/mod.rs` instead of `utils.rs`. Both work and mean
 > the same thing. Pick one per module: with both files present, the compiler stops with an error.
@@ -175,7 +176,7 @@ The first word of a path says where to start looking:
 | `self::` | This module | `from .helpers import ...` in `__init__.py` |
 | `super::` | The parent module | `from . import sibling` in a normal file |
 | `std::`, `reqwest::`, ... | The standard library, or a crate from `Cargo.toml` | `import os`, `import requests` |
-| anything else | This module: its own items and what it brought in with `use` | A name in the current file |
+| anything else | This module: its own items and what it brought in with `use`. Then the names Rust always provides (`Vec`, `Some`, ...) | A name in the current file, then built-ins like `len` |
 
 ```rust
 mod utils {
@@ -370,7 +371,7 @@ shared = { workspace = true }
 ```toml
 # Rust — Cargo.toml at the root
 [workspace]
-resolver = "3"               # The dependency resolver that belongs to edition 2024
+resolver = "3"               # Matches edition 2024; without this line Cargo warns and uses "1"
 members = ["shared", "api", "cli"]
 
 # Versions that members can share
@@ -392,13 +393,13 @@ serde.workspace = true            # Version and features come from the root
 ```
 
 > **⚠️ Watch out**: Do not name a member `core`, however natural that feels. Rust's own standard library has
-> a crate called `core`, and yours would hide it: `#[tokio::main]`, for example, then stops compiling.
+> a crate called `core`, and yours hides it in every crate that depends on yours: `#[tokio::main]`, for example, then stops compiling there.
 
 ### Workspace Commands
 ```bash
 # Python (with uv)
 uv sync --all-packages            # Install everything
-uv run --package api pytest       # Run something for one package
+uv run --package api pytest packages/api   # Test just the api package
 ```
 
 ```bash
