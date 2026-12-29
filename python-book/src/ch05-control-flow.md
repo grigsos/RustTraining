@@ -346,7 +346,7 @@ let (lo, hi) = min_max(&[3, 1, 4, 1, 5]);
 # assert_eq!((lo, hi), (1, 5));
 ```
 
-> 📌 **See also**: Ch. 7 covers methods, and what Python's `self` turns into.
+> 📌 **See also**: [Ch. 7 — Structs and Methods](ch07-structs-and-methods.md) covers methods, and what Python's `self` turns into.
 
 ---
 
