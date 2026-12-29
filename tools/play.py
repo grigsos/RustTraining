@@ -20,6 +20,7 @@ import argparse
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -39,6 +40,7 @@ ASSETS = REPO / "tools" / "play"
 SECONDS = 20
 MAX_OUTPUT = 200_000
 MAX_CODE = 200_000
+WRAPPER = "#![allow(unused)]\nfn main() {\n"  # what mdBook puts around an example without main
 TOKEN = secrets.token_urlsafe(32)
 ENV = os.environ | {
     "PATH": f"{Path.home() / '.cargo' / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}",
@@ -82,7 +84,7 @@ class Crates:
 
 
 def find_python() -> str:
-    """A Python 3.15 with pydantic, made by uv once. Calling it directly saves uv's start-up on every click."""
+    """A Python 3.15 with pydantic and pytest, made by uv once. Calling it directly saves uv's start-up on every click."""
     python = ASSETS / ".venv" / "bin" / "python"
     if python.exists():
         return str(python)
@@ -94,10 +96,10 @@ def find_python() -> str:
     if plain.returncode:
         sys.exit("uv has no Python 3.15 yet. Run this once, with internet: uv python install 3.15")
     made = uv("venv", "--quiet", "--python", plain.stdout.strip(), str(ASSETS / ".venv"))
-    if made.returncode == 0 and uv("pip", "install", "--quiet", "--python", str(python), "pydantic").returncode == 0:
+    if made.returncode == 0 and uv("pip", "install", "--quiet", "--python", str(python), "pydantic", "pytest").returncode == 0:
         return str(python)
     shutil.rmtree(ASSETS / ".venv", ignore_errors=True)
-    print("Note: examples that use pydantic will not run (it could not be installed).")
+    print("Note: examples that use pydantic or pytest will not run (they could not be installed).")
     return plain.stdout.strip()
 
 
@@ -154,15 +156,21 @@ def limited(command: list[str], folder: str, limit: float) -> Result:
 
 def run_python(code: str, folder: str, python: str) -> dict[str, object]:
     Path(folder, "example.py").write_text(code)
-    ran = limited([python, "example.py"], folder, SECONDS)
+    command = [python, "example.py"]
+    if re.search(r"^def test_", code, re.MULTILINE):
+        command = [python, "-m", "pytest", "-q", "--color=no", "-p", "no:cacheprovider", "example.py"]
+    ran = limited(command, folder, SECONDS)
     return {"ok": ran.ok, "out": ran.out.replace(f"{os.path.realpath(folder)}/", ""), "ran": ran.seconds}
 
 
 def run_rust(code: str, folder: str, crates: Crates, fast: bool) -> dict[str, object]:
+    test = "#[test]" in code or "#[tokio::test]" in code
+    if test and code.startswith(WRAPPER):  # tests inside a function are never run, so undo mdBook's wrapping
+        code = code.removeprefix(WRAPPER).rstrip().removesuffix("}")
     Path(folder, "main.rs").write_text(code)
     crates.done.wait(120)
     built = limited(
-        ["rustc", "--edition=2024", "--color=never", "-Cdebuginfo=0", *(["-O"] if fast else []),
+        ["rustc", "--edition=2024", "--color=never", "-Cdebuginfo=0", *(["-O"] if fast else []), *(["--test"] if test else []),
          *crates.starter, *crates.flags, "main.rs", "-o", "example"],
         folder, 60,
     )

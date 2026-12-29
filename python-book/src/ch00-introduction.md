@@ -7,7 +7,7 @@ systems language with compile-time memory safety.
 
 ## How to Use This Book
 
-**Self-study format**: Work through Part I (ch 1–5) first — it maps closely to Python concepts you already know. Part II (ch 6–11) starts with ownership, the idea the rest of Rust builds on. Part III (ch 12–14) covers traits, conversions and iterators, Part IV (ch 17) concurrency, and Part V (ch 19–21) using Rust and Python together. Part VI (ch 22) is the capstone. Chapter numbers skip where a chapter is still to come.
+**Self-study format**: Work through Part I (ch 1–5) first — it maps closely to Python concepts you already know. Part II (ch 6–11) starts with ownership, the idea the rest of Rust builds on. Part III (ch 12–16) covers traits, conversions, iterators, smart pointers and testing, Part IV (ch 17–18) threads and async, and Part V (ch 19–21) using Rust and Python together. Part VI (ch 22) is the capstone.
 
 **Pacing recommendations:**
 
@@ -17,9 +17,9 @@ systems language with compile-time memory safety.
 | 6 | Ownership and borrowing | 1–2 days | You can explain *why* `let s2 = s1` invalidates `s1` |
 | 7–9 | Structs, enums, pattern matching, collections | 1–2 days | You can define an enum with data and `match` exhaustively on it |
 | 10–11 | Error handling, modules | 1 day | You can create a multi-file project that propagates errors with `?` |
-| 12–14 | Traits, generics, conversions, closures, iterators | 1–2 days | You can translate a list comprehension to an iterator chain |
-| 17 | Concurrency | 1 day | You can write a thread-safe counter with `Arc<Mutex<T>>` |
-| 19 | Unsafe, PyO3, testing | 1 day | You can call a Rust function from Python via PyO3 |
+| 12–16 | Traits, generics, conversions, closures, iterators, smart pointers, testing | 2–3 days | You can translate a list comprehension to an iterator chain |
+| 17–18 | Threads and async | 1–2 days | You can write a thread-safe counter with `Arc<Mutex<T>>` |
+| 19 | PyO3 and unsafe | 1 day | You can call a Rust function from Python via PyO3 |
 | 20–21 | Migration, best practices | At your own pace | Reference material — consult as you write real code |
 | 22 | Capstone project | 2–3 days | Build a complete CLI app tying everything together |
 
@@ -119,6 +119,9 @@ systems language with compile-time memory safety.
 #### 15. Lifetimes and Smart Pointers 🔴
 - [References in structs, `Box`, `Rc`, `RefCell`, `Weak`](ch15-lifetimes-and-smart-pointers.md)
 
+#### 16. Testing 🟢
+- [`cargo test` next to pytest](ch16-testing.md)
+
 ### Part IV — Concurrency
 
 #### 17. Threads 🔴
@@ -131,10 +134,11 @@ systems language with compile-time memory safety.
 
 ### Part V — Rust and Python Together
 
-#### 19. Unsafe Rust, FFI, and Testing 🔴
-- [When and Why to Use Unsafe](ch19-unsafe-rust-and-ffi.md#when-and-why-to-use-unsafe)
+#### 19. Calling Rust from Python 🔴
 - [PyO3: Rust Extensions for Python](ch19-unsafe-rust-and-ffi.md#pyo3-rust-extensions-for-python)
-- [Unit Tests vs pytest](ch19-unsafe-rust-and-ffi.md#unit-tests-vs-pytest)
+- [Errors Become Exceptions](ch19-unsafe-rust-and-ffi.md#errors-become-exceptions)
+- [Releasing the GIL](ch19-unsafe-rust-and-ffi.md#releasing-the-gil)
+- [When and Why to Use Unsafe](ch19-unsafe-rust-and-ffi.md#when-and-why-to-use-unsafe)
 
 #### 20. Migration Patterns 🟡
 - [Common Python Patterns in Rust](ch20-migration-patterns.md#common-python-patterns-in-rust)

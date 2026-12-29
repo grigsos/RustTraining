@@ -1,515 +1,557 @@
-## When and Why to Use Unsafe
+## Calling Rust from Python
 
-> **What you'll learn:** What `unsafe` permits and why it exists, writing Python extensions with PyO3 (the killer feature for Python devs),
-> Rust's testing framework vs pytest, mocking with mockall, and benchmarking.
+> **What you'll learn:** Writing Python extensions in Rust with PyO3, maturin and `uv` (the killer feature for Python devs),
+> turning Rust errors into Python exceptions, sharing a class, releasing the GIL for long work, type stubs for `ty`,
+> and what `unsafe` permits and why it exists.
 >
 > **Difficulty:** 🔴 Advanced
 
-`unsafe` in Rust is an escape hatch — it tells the compiler "I'm doing something
-you can't verify, but I promise it's correct." Python has no equivalent because
-Python never gives you direct memory access.
+You don't have to choose between Python and Rust. Keep your Python program, find the one
+function that is too slow, and rewrite only that function in Rust. To the rest of your code
+it is a normal module: you `import` it and call it.
 
 ```mermaid
-flowchart TB
-    subgraph Safe ["Safe Rust (99% of code)"]
-        S1["Your application logic"]
-        S2["pub fn safe_api(&self) -> Result"]
-    end
-    subgraph Unsafe ["unsafe block (minimal, audited)"]
-        U1["Raw pointer dereference"]
-        U2["FFI call to C/Python"]
-    end
-    subgraph External ["External (C / Python / OS)"]
-        E1["libc / PyO3 / system calls"]
-    end
-    S1 --> S2
-    S2 --> U1
-    S2 --> U2
-    U1 --> E1
-    U2 --> E1
-    style Safe fill:#d4edda,stroke:#28a745
-    style Unsafe fill:#fff3cd,stroke:#ffc107
-    style External fill:#f8d7da,stroke:#dc3545
+flowchart LR
+    A["Your Python code"] -->|"import, call"| B["PyO3<br/>converts types and errors"]
+    B --> C["Your Rust function<br/>(ordinary safe Rust)"]
+    C -->|"Ok(value)"| B
+    C -->|"Err(e)"| B
+    B -->|"return value or exception"| A
+    style A fill:#d4edda,stroke:#28a745
+    style B fill:#fff3cd,stroke:#ffc107
+    style C fill:#d4edda,stroke:#28a745
 ```
 
-> **The pattern**: Safe API wraps a small `unsafe` block. Callers never see `unsafe`. Python's `ctypes` has no such boundary — every FFI call is implicitly unsafe.
->
-> 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) covers `Send`/`Sync` traits which are `unsafe` auto-traits that the compiler checks for thread safety.
-
-### What unsafe Allows
-```rust
-// unsafe lets you do FIVE things that safe Rust forbids:
-// 1. Dereference raw pointers
-// 2. Call unsafe functions/methods
-// 3. Access mutable static variables
-// 4. Implement unsafe traits
-// 5. Access union fields
-
-// Example: calling a C function
-extern "C" {
-    fn abs(input: i32) -> i32;
-}
-
-fn main() {
-    // SAFETY: abs() is a well-defined C standard library function.
-    let result = unsafe { abs(-42) };  // Safe Rust can't verify C code
-    println!("{result}");               // 42
-}
-```
-
-### When to Use unsafe
-```rust
-// 1. FFI — calling C libraries (most common reason)
-// 2. Performance-critical inner loops (rare)
-// 3. Data structures the borrow checker can't express (rare)
-
-// As a Python developer, you'll mostly encounter unsafe in:
-// - PyO3 internals (Python ↔ Rust bridge)
-// - C library bindings
-// - Low-level system calls
-
-// Rule of thumb: if you're writing application code (not library code),
-// you should almost never need unsafe. If you think you do, ask in the
-// Rust community first — there's usually a safe alternative.
-```
+Three tools share the work. **PyO3** is the Rust crate that translates between the two languages.
+**maturin** builds the Rust code into a Python package, like `hatchling` does for plain Python.
+`uv` creates the project, calls maturin and runs your code.
 
 ***
 
 ## PyO3: Rust Extensions for Python
 
-PyO3 is the bridge between Python and Rust. It lets you write Rust functions and
-classes that are callable from Python — perfect for replacing slow Python hotspots.
+### Creating the Project
 
-### Creating a Python Extension in Rust
 ```bash
-# Setup
-pip install maturin    # Build tool for Rust Python extensions
-maturin init           # Creates project structure
-
-# Project structure:
-# my_extension/
-# ├── Cargo.toml
-# ├── pyproject.toml
-# └── src/
-#     └── lib.rs
+uv init --lib --build-backend maturin my_extension
+cd my_extension
 ```
+
+```text
+my_extension/
+├── Cargo.toml              # The Rust half
+├── pyproject.toml          # The Python half
+└── src/
+    ├── lib.rs              # Your Rust code
+    └── my_extension/
+        ├── __init__.py     # What Python users import
+        ├── _core.pyi       # Type stubs for the Rust module
+        └── py.typed        # Tells type checkers: "this package has types"
+```
+
+The Rust code becomes a private module, `my_extension._core`. The leading underscore is the usual
+Python hint: users import from `my_extension`, not from `_core`.
+
+The template may pin an older PyO3 with extra features. Change that line in `Cargo.toml`:
 
 ```toml
 # Cargo.toml
 [package]
 name = "my_extension"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 
 [lib]
-crate-type = ["cdylib"]    # Shared library for Python
+name = "_core"             # Must match the #[pymodule] name in lib.rs
+crate-type = ["cdylib"]    # A shared library that Python can load
 
 [dependencies]
-pyo3 = { version = "0.22", features = ["extension-module"] }
+pyo3 = "0.30"
 ```
 
-```rust
-// src/lib.rs — Rust functions callable from Python
+### Your First Function
+
+This is the function we want to speed up, and its Rust version:
+
+```python
+# Python — find all prime numbers up to n (Sieve of Eratosthenes)
+def primes_up_to(n: int) -> list[int]:
+    is_prime = [True] * (n + 1)
+    for i in range(2, int(n**0.5) + 1):
+        if is_prime[i]:
+            for j in range(i * i, n + 1, i):
+                is_prime[j] = False
+    return [i for i in range(2, n + 1) if is_prime[i]]
+```
+
+```rust,ignore
+// Rust — src/lib.rs
+# extern crate pyo3;
 use pyo3::prelude::*;
 
-/// A fast Fibonacci function written in Rust.
-#[pyfunction]
-fn fibonacci(n: u64) -> u64 {
-    let (mut a, mut b) = (0u64, 1u64);
-    for _ in 0..n {
-        let temp = b;
-        b = a.wrapping_add(b);
-        a = temp;
-    }
-    a
-}
-
-/// Find all prime numbers up to n (Sieve of Eratosthenes).
-#[pyfunction]
-fn primes_up_to(n: usize) -> Vec<usize> {
+/// Return all prime numbers up to n.
+#[pyfunction]                                   // Callable from Python
+fn primes_up_to(n: usize) -> Vec<usize> {       // int in, list[int] out
     let mut is_prime = vec![true; n + 1];
-    is_prime[0] = false;
-    if n > 0 { is_prime[1] = false; }
-    for i in 2..=((n as f64).sqrt() as usize) {
+    let mut i = 2;
+    while i * i <= n {
         if is_prime[i] {
             for j in (i * i..=n).step_by(i) {
                 is_prime[j] = false;
             }
         }
+        i += 1;
     }
     (2..=n).filter(|&i| is_prime[i]).collect()
 }
 
-/// A Rust class usable from Python.
+/// The Python module. Its name matches `[lib] name` in Cargo.toml.
+#[pymodule]
+mod _core {
+    #[pymodule_export]
+    use super::primes_up_to;                    // Like adding it to __all__
+}
+# fn main() {}
+```
+
+Apart from the `#[...]` lines, this is plain Rust. PyO3 writes the conversion code: a Python
+`int` becomes a `usize`, and the `Vec<usize>` becomes a `list[int]`. The `///` comment
+becomes the docstring.
+
+Now pass the function on in `__init__.py`:
+
+```python
+# src/my_extension/__init__.py
+from my_extension._core import primes_up_to
+
+__all__ = ["primes_up_to"]
+```
+
+```bash
+uv run python -c "import my_extension; print(my_extension.primes_up_to(20))"
+# [2, 3, 5, 7, 11, 13, 17, 19]
+```
+
+`uv run` notices when `lib.rs` changed and rebuilds the package first. You don't need a separate build step.
+
+### Is It Faster?
+
+Measure it, with the Python version from above saved as `py_primes.py`:
+
+```python
+# bench.py — run with: uv run python bench.py
+import time
+from collections.abc import Callable
+
+import my_extension
+import py_primes
+
+
+def measure(label: str, find_primes: Callable[[int], list[int]]) -> list[int]:
+    start = time.perf_counter()
+    primes = find_primes(10_000_000)
+    print(f"{label}: {time.perf_counter() - start:.2f}s")
+    return primes
+
+
+slow = measure("Python", py_primes.primes_up_to)      # about 1s
+fast = measure("Rust", my_extension.primes_up_to)     # about 0.05s
+print(f"Same results: {slow == fast}")                # True
+```
+
+On the Apple Silicon laptop used here, Rust was more than 10 times faster. Your machine will differ.
+
+> **Key insight**: Every call crosses a bridge, and arguments are converted (copied) on the way. One call that does a lot of work wins. A million tiny calls may not: move the *loop* to Rust, not just its body.
+
+***
+
+## Errors Become Exceptions
+
+Return a `PyResult<T>`, and an `Err` arrives in Python as an ordinary exception. `PyResult<T>` is
+short for `Result<T, PyErr>`, so everything from [Ch. 10](ch10-error-handling.md) still works.
+
+```python
+# Python — raise
+def fibonacci(n: int) -> int:
+    if n < 0:
+        raise OverflowError("n must not be negative")
+    previous, current = 1, 0
+    for _ in range(n):
+        previous, current = current, previous + current   # Python ints never overflow
+    return current
+```
+
+```rust,ignore
+// Rust — return Err(...)
+# extern crate pyo3;
+use pyo3::exceptions::PyOverflowError;
+use pyo3::prelude::*;
+
+/// Return the n-th Fibonacci number.
+#[pyfunction]
+fn fibonacci(n: u32) -> PyResult<u64> {         // u32: PyO3 rejects negative numbers for you
+    let (mut previous, mut current) = (1u64, 0u64);
+    for _ in 0..n {
+        let next = previous
+            .checked_add(current)               // None if it does not fit in a u64
+            .ok_or_else(|| PyOverflowError::new_err(format!("fibonacci({n}) is too big")))?;
+        previous = current;
+        current = next;
+    }
+    Ok(current)
+}
+# fn main() {}
+```
+
+There is a `Py...` type for each built-in exception: `PyValueError`, `PyKeyError`, and so on.
+
+### `?` Works Too
+
+PyO3 already knows how to convert the common errors of the standard library, so `?` is often enough:
+
+```rust,ignore
+// Rust — ? turns a Rust error into a Python exception
+# extern crate pyo3;
+use pyo3::prelude::*;
+
+/// Add up a file with one number per line.
+#[pyfunction]
+fn sum_file(path: &str) -> PyResult<i64> {
+    let text = std::fs::read_to_string(path)?;  // io::Error → FileNotFoundError, ...
+    let mut total = 0;
+    for line in text.lines() {
+        let number: i64 = line.trim().parse()?; // ParseIntError → ValueError
+        total += number;
+    }
+    Ok(total)
+}
+# fn main() {}
+```
+
+Add both names to the `use super::{...}` line in `_core` and to `__init__.py`. Then:
+
+```python
+# Python — nothing shows that this is Rust
+from my_extension import fibonacci, sum_file
+
+print(fibonacci(50))  # 12586269025
+
+try:
+    fibonacci(94)
+except OverflowError as e:
+    print(e)  # fibonacci(94) is too big
+
+try:
+    sum_file("missing.txt")
+except FileNotFoundError as e:
+    print(e)  # No such file or directory (os error 2)
+```
+
+For your own error enum, implement `From<AppError> for PyErr`, and `?` will use it
+(see [Ch. 13](ch13-from-and-into-traits.md)).
+
+### What About Panics?
+
+A panic in a `#[pyfunction]` does not crash the interpreter. PyO3 catches it and raises a
+`PanicException`. That class inherits from `BaseException`, so `except Exception:` does **not** catch it.
+This is on purpose: a panic is a bug in the Rust code. For anything a caller might expect, return an `Err`.
+
+***
+
+## Sharing a Class
+
+`#[pyclass]` turns a struct into a Python class. `#[pymethods]` marks the `impl` block that Python can see.
+
+```python
+# Python — the class we want
+class Counter:
+    def __init__(self, start: int = 0) -> None:
+        if start < 0:
+            raise ValueError("start must not be negative")
+        self._value = start
+
+    @property
+    def value(self) -> int:
+        return self._value
+
+    def increment(self) -> None:
+        self._value += 1
+
+    def __repr__(self) -> str:
+        return f"Counter(value={self._value})"
+```
+
+```rust,ignore
+// Rust — the same class for Python
+# extern crate pyo3;
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+
 #[pyclass]
 struct Counter {
+    #[pyo3(get)]                                // Read-only property for Python
     value: i64,
 }
 
 #[pymethods]
 impl Counter {
-    #[new]
-    fn new(start: i64) -> Self {
-        Counter { value: start }
+    #[new]                                      // Called by Counter(...)
+    #[pyo3(signature = (start = 0))]            // Default arguments go here
+    fn new(start: i64) -> PyResult<Self> {
+        if start < 0 {
+            return Err(PyValueError::new_err("start must not be negative"));
+        }
+        Ok(Counter { value: start })
     }
 
     fn increment(&mut self) {
         self.value += 1;
     }
 
-    fn get_value(&self) -> i64 {
-        self.value
-    }
-
-    fn __repr__(&self) -> String {
+    fn __repr__(&self) -> String {              // Dunder methods keep their names
         format!("Counter(value={})", self.value)
     }
 }
-
-/// The Python module definition.
-#[pymodule]
-fn my_extension(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(fibonacci, m)?)?;
-    m.add_function(wrap_pyfunction!(primes_up_to, m)?)?;
-    m.add_class::<Counter>()?;
-    Ok(())
-}
-```
-
-### Using from Python
-```bash
-# Build and install:
-maturin develop --release   # Builds and installs into current venv
+# fn main() {}
 ```
 
 ```python
-# Python — use the Rust extension like any Python module
-import my_extension
+# Python — use it like any class
+from my_extension import Counter
 
-# Call Rust function
-result = my_extension.fibonacci(50)
-print(result)  # 12586269025 — computed in microseconds
-
-# Use Rust class
-counter = my_extension.Counter(0)
+counter = Counter(5)
 counter.increment()
-counter.increment()
-print(counter.get_value())  # 2
-print(counter)              # Counter(value=2)
-
-# Performance comparison:
-import time
-
-# Python version
-def py_primes(n):
-    sieve = [True] * (n + 1)
-    for i in range(2, int(n**0.5) + 1):
-        if sieve[i]:
-            for j in range(i*i, n+1, i):
-                sieve[j] = False
-    return [i for i in range(2, n+1) if sieve[i]]
-
-start = time.perf_counter()
-py_result = py_primes(10_000_000)
-py_time = time.perf_counter() - start
-
-start = time.perf_counter()
-rs_result = my_extension.primes_up_to(10_000_000)
-rs_time = time.perf_counter() - start
-
-print(f"Python: {py_time:.3f}s")    # ~3.5s
-print(f"Rust:   {rs_time:.3f}s")    # ~0.05s — 70x faster!
-print(f"Same results: {py_result == rs_result}")  # True
+print(counter)        # Counter(value=6)
+print(counter.value)  # 6
 ```
 
 ### PyO3 Quick Reference
 
-| Python Concept | PyO3 Attribute | Notes |
-|---------------|----------------|-------|
+| Python Concept | PyO3 | Notes |
+|---------------|------|-------|
 | Function | `#[pyfunction]` | Exposed to Python |
-| Class | `#[pyclass]` | Python-visible class |
-| Method | `#[pymethods]` | Methods on a pyclass |
-| `__init__` | `#[new]` | Constructor |
-| `__repr__` | `fn __repr__()` | String representation |
-| `__str__` | `fn __str__()` | Display string |
-| `__len__` | `fn __len__()` | Length |
-| `__getitem__` | `fn __getitem__()` | Indexing |
-| Property | `#[getter]` / `#[setter]` | Attribute access |
-| Static method | `#[staticmethod]` | No self |
-| Class method | `#[classmethod]` | Takes cls |
-
-### FFI Safety Patterns
-
-When exposing Rust to Python (via PyO3 or raw C FFI), these rules prevent the most common bugs:
-
-1. **Never let a panic cross the FFI boundary** — a Rust panic unwinding into Python (or C) is **undefined behavior**. PyO3 handles this automatically for `#[pyfunction]`, but raw `extern "C"` functions need explicit protection:
-    ```rust
-    #[no_mangle]
-    pub extern "C" fn raw_ffi_function() -> i32 {
-        match std::panic::catch_unwind(|| {
-            // actual logic
-            42
-        }) {
-            Ok(result) => result,
-            Err(_) => -1,  // Return error code instead of panicking into C/Python
-        }
-    }
-    ```
-
-2. **`#[repr(C)]` for shared structs** — if Python/C reads struct fields directly, you **must** use `#[repr(C)]` to guarantee C-compatible layout. If you're passing opaque pointers (which PyO3 does for `#[pyclass]`), it's not needed.
-
-3. **`extern "C"`** — required for raw FFI functions so the calling convention matches what C/Python expects. PyO3's `#[pyfunction]` handles this for you.
-
-> **PyO3 advantage**: PyO3 wraps most of these safety concerns for you — panic catching, type conversion, GIL management. Prefer PyO3 over raw FFI unless you have a specific reason not to.
+| Class | `#[pyclass]` | On the struct |
+| Methods | `#[pymethods]` | On the `impl` block |
+| Constructor | `#[new]` | Python's `__new__` |
+| `__repr__`, `__len__`, `__getitem__`, ... | `fn __repr__(&self)`, ... | Same names, inside `#[pymethods]` |
+| Default argument | `#[pyo3(signature = (start = 0))]` | On the function |
+| Property | `#[pyo3(get, set)]`, or `#[getter]` / `#[setter]` | On a field, or on a method |
+| `@staticmethod` / `@classmethod` | `#[staticmethod]` / `#[classmethod]` | Inside `#[pymethods]` |
+| `raise ValueError("...")` | `Err(PyValueError::new_err("..."))` | Return `PyResult<T>` |
 
 ***
 
+## Releasing the GIL
 
-<!-- ch14a: Testing -->
-## Unit Tests vs pytest
+Rust code called from Python holds the GIL, like any Python function. While it runs, no other Python thread
+can. If your function works for a long time without touching Python objects, let go of the GIL with `py.detach`:
 
-### Python Testing with pytest
+```rust,ignore
+// Rust — let other Python threads run in the meantime
+# extern crate pyo3;
+use pyo3::prelude::*;
+
+# fn primes_up_to(n: usize) -> Vec<usize> { (2..=n).filter(|i| (2..*i).all(|d| i % d != 0)).collect() }
+#
+/// Count the primes up to n.
+#[pyfunction]
+fn count_primes(py: Python<'_>, n: usize) -> usize {    // PyO3 fills in py; callers pass only n
+    py.detach(|| primes_up_to(n).len())                 // No GIL inside this closure
+}
+# fn main() {}
+```
+
+Now ordinary Python threads run your Rust code in parallel:
+
 ```python
-# test_calculator.py
-import pytest
-from calculator import add, divide
+# Python — threads that really help
+from concurrent.futures import ThreadPoolExecutor
 
-def test_add():
-    assert add(2, 3) == 5
+from my_extension import count_primes
 
-def test_add_negative():
-    assert add(-1, 1) == 0
-
-def test_divide():
-    assert divide(10, 2) == 5.0
-
-def test_divide_by_zero():
-    with pytest.raises(ZeroDivisionError):
-        divide(1, 0)
-
-# Parameterized tests
-@pytest.mark.parametrize("a,b,expected", [
-    (1, 2, 3),
-    (0, 0, 0),
-    (-1, -1, -2),
-    (100, 200, 300),
-])
-def test_add_parametrized(a, b, expected):
-    assert add(a, b) == expected
-
-# Fixtures
-@pytest.fixture
-def sample_data():
-    return [1, 2, 3, 4, 5]
-
-def test_sum(sample_data):
-    assert sum(sample_data) == 15
+limits: list[int] = [50_000_000] * 4
+with ThreadPoolExecutor(max_workers=4) as pool:
+    print(list(pool.map(count_primes, limits)))
 ```
 
-```bash
-# Running tests
-pytest                      # Run all tests
-pytest test_calculator.py   # Run one file
-pytest -k "test_add"        # Run matching tests
-pytest -v                   # Verbose output
-pytest --tb=short           # Short tracebacks
-```
+Time it with and without the `detach` line, and you see the difference.
 
-### Rust Built-in Testing
-```rust
-// src/calculator.rs — tests live in the SAME file!
-fn add(a: i32, b: i32) -> i32 {
-    a + b
-}
+The compiler keeps you honest here. A Python object cannot be used inside the closure,
+because touching one without the GIL is not safe. Convert to Rust types first, then detach.
 
-fn divide(a: f64, b: f64) -> Result<f64, String> {
-    if b == 0.0 {
-        Err("Division by zero".to_string())
-    } else {
-        Ok(a / b)
-    }
-}
-
-// Tests go in a #[cfg(test)] module — only compiled during `cargo test`
-#[cfg(test)]
-mod tests {
-    use super::*;  // Import everything from parent module
-
-    #[test]
-    fn test_add() {
-        assert_eq!(add(2, 3), 5);
-    }
-
-    #[test]
-    fn test_add_negative() {
-        assert_eq!(add(-1, 1), 0);
-    }
-
-    #[test]
-    fn test_divide() {
-        assert_eq!(divide(10.0, 2.0), Ok(5.0));
-    }
-
-    #[test]
-    fn test_divide_by_zero() {
-        assert!(divide(1.0, 0.0).is_err());
-    }
-
-    // Test that something panics (like pytest.raises)
-    #[test]
-    #[should_panic(expected = "out of bounds")]
-    fn test_out_of_bounds() {
-        let v = vec![1, 2, 3];
-        let _ = v[99];  // Panics
-    }
-}
-```
-
-```bash
-# Running tests
-cargo test                         # Run all tests
-cargo test test_add                # Run matching tests
-cargo test -- --nocapture          # Show println! output
-cargo test -p my_crate             # Test one crate in workspace
-cargo test -- --test-threads=1     # Sequential (for tests with side effects)
-```
-
-### Testing Quick Reference
-
-| pytest | Rust | Notes |
-|--------|------|-------|
-| `assert x == y` | `assert_eq!(x, y)` | Equality |
-| `assert x != y` | `assert_ne!(x, y)` | Inequality |
-| `assert condition` | `assert!(condition)` | Boolean |
-| `assert condition, "msg"` | `assert!(condition, "msg")` | With message |
-| `pytest.raises(E)` | `#[should_panic]` | Expect panic |
-| `@pytest.fixture` | Setup in test or helper fn | No built-in fixtures |
-| `@pytest.mark.parametrize` | `rstest` crate | Parameterized tests |
-| `conftest.py` | `tests/common/mod.rs` | Shared test helpers |
-| `pytest.skip()` | `#[ignore]` | Skip a test |
-| `tmp_path` fixture | `tempfile` crate | Temporary directories |
+> Older tutorials call this method `allow_threads`. It is the same idea under its former name.
+>
+> 📌 **See also**: [Ch. 17 — Threads](ch17-concurrency.md) for threads and Rayon on the Rust side.
 
 ***
 
-## Parameterized Tests with rstest
-```rust
-// Cargo.toml: rstest = "0.23"
+## Type Stubs: Help `ty` See Your Module
 
-use rstest::rstest;
+A type checker cannot look inside a compiled module. It reads a **stub file** instead: only signatures,
+with `...` as the body. The template made one for you, so replace its contents:
 
-// Like @pytest.mark.parametrize
-#[rstest]
-#[case(1, 2, 3)]
-#[case(0, 0, 0)]
-#[case(-1, -1, -2)]
-#[case(100, 200, 300)]
-fn test_add(#[case] a: i32, #[case] b: i32, #[case] expected: i32) {
-    assert_eq!(add(a, b), expected);
-}
-
-// Like @pytest.fixture
-use rstest::fixture;
-
-#[fixture]
-fn sample_data() -> Vec<i32> {
-    vec![1, 2, 3, 4, 5]
-}
-
-#[rstest]
-fn test_sum(sample_data: Vec<i32>) {
-    assert_eq!(sample_data.iter().sum::<i32>(), 15);
-}
-```
-
-***
-
-## Mocking with mockall
 ```python
-# Python — mocking with unittest.mock
-from unittest.mock import Mock, patch
+# src/my_extension/_core.pyi
+from typing import Self
 
-def test_fetch_user():
-    mock_db = Mock()
-    mock_db.get_user.return_value = {"name": "Alice"}
+class Counter:
+    def __new__(cls, start: int = 0) -> Self: ...
+    @property
+    def value(self) -> int: ...
+    def increment(self) -> None: ...
 
-    result = fetch_user_name(mock_db, 1)
-    assert result == "Alice"
-    mock_db.get_user.assert_called_once_with(1)
+def count_primes(n: int) -> int: ...
+def fibonacci(n: int) -> int: ...
+def primes_up_to(n: int) -> list[int]: ...
+def sum_file(path: str) -> int: ...
+```
+
+Now `ty check` and your editor understand the module, and `fibonacci("ten")` is flagged before you run it.
+
+Nobody checks the stub against the Rust code: when you change a Rust signature, change the
+stub too. To catch mistakes, test the module from Python with pytest (see [Ch. 16](ch16-testing.md)).
+
+***
+
+## When and Why to Use Unsafe
+
+You have now called Rust from Python without writing `unsafe` once. PyO3 uses it for you, underneath.
+`unsafe` is an escape hatch. It tells the compiler: "I'm doing something you can't verify,
+but I promise it's correct." Ordinary Python has no equivalent. `ctypes` comes close, but nothing in the code marks the danger.
+
+### What unsafe Allows
+
+An `unsafe` block lets you do five things that safe Rust forbids:
+
+1. Dereference raw pointers
+2. Call `unsafe` functions, including C functions
+3. Access mutable static variables
+4. Implement `unsafe` traits
+5. Read the fields of a union
+
+Everything else stays on: the borrow checker and the type checker still work inside the block.
+
+### Calling a C Function
+
+FFI (foreign function interface) means calling code written in another language. Here is C's `abs`:
+
+```python
+# Python — ctypes trusts you completely
+import ctypes
+
+libc = ctypes.CDLL(None)  # The C library (macOS and Linux)
+
+
+def c_abs(x: int) -> int:
+    return libc.abs(x)
+
+
+print(c_abs(-42))  # 42
 ```
 
 ```rust
-// Rust — mocking with mockall crate
-// Cargo.toml: mockall = "0.13"
-
-use mockall::{automock, predicate::*};
-
-#[automock]                          // Generates MockDatabase automatically
-trait Database {
-    fn get_user(&self, id: i64) -> Option<User>;
+// Rust — a small unsafe block inside a safe function
+unsafe extern "C" {                     // "I promise these signatures are right"
+    fn abs(input: i32) -> i32;
 }
 
-fn fetch_user_name(db: &dyn Database, id: i64) -> Option<String> {
-    db.get_user(id).map(|u| u.name)
+fn c_abs(x: i32) -> Option<i32> {
+    if x == i32::MIN {
+        return None;                    // +2147483648 does not fit in an i32
+    }
+    // SAFETY: C's abs() is undefined only for i32::MIN, which we ruled out above.
+    Some(unsafe { abs(x) })
 }
 
-#[test]
-fn test_fetch_user() {
-    let mut mock = MockDatabase::new();
-    mock.expect_get_user()
-        .with(eq(1))                   // assert_called_with(1)
-        .times(1)                      // assert_called_once
-        .returning(|_| Some(User { name: "Alice".into() }));
-
-    let result = fetch_user_name(&mock, 1);
-    assert_eq!(result, Some("Alice".to_string()));
+fn main() {
+    println!("{:?}", c_abs(-42));       // Some(42)
+    println!("{:?}", c_abs(i32::MIN));  // None
 }
 ```
+
+> **The pattern**: a safe function checks the conditions, then a small `unsafe` block relies on them. A `// SAFETY:` comment says why it is correct. Callers never see `unsafe`.
+
+### Letting C Call Rust
+
+The other direction needs a function with a C calling convention and an unchanged name:
+
+```rust
+// Rust — callable from C, or from Python's ctypes
+#[unsafe(no_mangle)]                    // Keep the name "add_numbers" in the library
+pub extern "C" fn add_numbers(a: i32, b: i32) -> i32 {
+    a.wrapping_add(b)                   // Never panics
+}
+# fn main() { assert_eq!(add_numbers(2, 3), 5); }
+```
+
+Why is the attribute `unsafe`? Two functions with the same name in one program would clash, and the
+compiler cannot check that. (Before edition 2024 you wrote `#[no_mangle]` and `extern "C" { }`. You will still see both online.)
+
+Two rules for raw FFI:
+
+- **Don't let a panic reach the edge.** A panic that leaves an `extern "C"` function aborts the whole process: no traceback, no `except`. Return an error code instead.
+- **Put `#[repr(C)]` on structs that C reads.** Otherwise Rust may reorder the fields.
+
+### When to Use unsafe
+
+| Situation | Do you need `unsafe`? |
+|-----------|-----------------------|
+| Application code | Almost never. Look for a safe crate first |
+| Python extension | No, PyO3 does it for you |
+| Using a C library | Yes, unless a crate already wraps it |
+| "The borrow checker is annoying" | No. That is a design question, see [Ch. 6](ch06-ownership-and-borrowing.md) |
 
 ---
 
 ## Exercises
 
 <details>
-<summary><strong>🏋️ Exercise: Safe Wrapper Around Unsafe</strong> (click to expand)</summary>
+<summary><strong>🏋️ Exercise: Moving Average</strong> (click to expand)</summary>
 
-**Challenge**: Write a safe function `split_at_mid` that takes a `&mut [i32]` and returns two mutable slices `(&mut [i32], &mut [i32])` split at the midpoint. Internally, use `unsafe` with raw pointers (simulating what `split_at_mut` does). Then wrap it in a safe API.
+**Challenge**: Write a `#[pyfunction]` that Python sees as `moving_average(values: list[float], window: int) -> list[float]`:
+1. Each result is the mean of `window` neighbouring values: `moving_average([1.0, 2.0, 3.0, 4.0], 2)` gives `[1.5, 2.5, 3.5]`
+2. A window of 0, or one longer than the list, raises a `ValueError` with a helpful message
+3. The calculation runs without the GIL
+
+Add the line for the stub file too. *Hint*: slices have a method `.windows(n)`.
 
 <details>
 <summary>🔑 Solution</summary>
 
-```rust
-fn split_at_mid(slice: &mut [i32]) -> (&mut [i32], &mut [i32]) {
-    let mid = slice.len() / 2;
-    let ptr = slice.as_mut_ptr();
-    let len = slice.len();
+```rust,ignore
+# extern crate pyo3;
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 
-    assert!(mid <= len); // Safety check before unsafe
-
-    // SAFETY: mid <= len (asserted above), and ptr comes from a valid &mut slice,
-    // so both sub-slices are within bounds and non-overlapping.
-    unsafe {
-        (
-            std::slice::from_raw_parts_mut(ptr, mid),
-            std::slice::from_raw_parts_mut(ptr.add(mid), len - mid),
-        )
+/// Return the mean of each group of `window` neighbouring values.
+#[pyfunction]
+fn moving_average(py: Python<'_>, values: Vec<f64>, window: usize) -> PyResult<Vec<f64>> {
+    if window == 0 || window > values.len() {
+        return Err(PyValueError::new_err(format!(
+            "window must be between 1 and {}, got {window}",
+            values.len()
+        )));
     }
+    Ok(py.detach(|| {
+        values
+            .windows(window)
+            .map(|group| group.iter().sum::<f64>() / window as f64)
+            .collect()
+    }))
 }
-
-fn main() {
-    let mut data = vec![1, 2, 3, 4, 5, 6];
-    let (left, right) = split_at_mid(&mut data);
-    left[0] = 99;
-    right[0] = 88;
-    println!("left: {left:?}, right: {right:?}");
-    // left: [99, 2, 3], right: [88, 5, 6]
-}
+# fn main() {}
 ```
 
-**Key takeaway**: The `unsafe` block is small and guarded by the `assert!`. The public API is fully safe — callers never see `unsafe`. This is the Rust pattern: unsafe internals, safe interfaces. Python's `ctypes` gives you no such guarantees.
+```python
+# _core.pyi
+def moving_average(values: list[float], window: int) -> list[float]: ...
+```
+
+Export it from `_core` and `__init__.py` as before.
+
+**Key takeaway**: `.windows(0)` panics, and Python would see a `PanicException` that `except Exception:` misses. Checking first gives the caller a normal `ValueError`. `values` is already a Rust `Vec`, so the work can run without the GIL.
 
 </details>
 </details>
 
 ***
-
-

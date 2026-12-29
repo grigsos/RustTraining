@@ -31,6 +31,7 @@
 - [13. From and Into Traits](ch13-from-and-into-traits.md)
 - [14. Closures and Iterators](ch14-closures-and-iterators.md)
 - [15. Lifetimes and Smart Pointers](ch15-lifetimes-and-smart-pointers.md)
+- [16. Testing](ch16-testing.md)
 
 ---
 
@@ -43,7 +44,7 @@
 
 # Part V — Rust and Python Together
 
-- [19. Unsafe Rust and FFI](ch19-unsafe-rust-and-ffi.md)
+- [19. Calling Rust from Python](ch19-unsafe-rust-and-ffi.md)
 - [20. Migration Patterns](ch20-migration-patterns.md)
 - [21. Best Practices](ch21-best-practices.md)
 
