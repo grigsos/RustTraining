@@ -1,20 +1,21 @@
 ## No GIL: True Parallelism
 
-> **What you'll learn:** Why the GIL limits Python concurrency, Rust's `Send`/`Sync` traits for compile-time thread safety,
-> `Arc<Mutex<T>>` vs Python `threading.Lock`, channels vs `queue.Queue`, and async/await differences.
+> **What you'll learn:** Threads and `move`, scoped threads that borrow your data, `Arc<Mutex<T>>` vs Python `threading.Lock`,
+> channels vs `queue.Queue`, parallel loops with Rayon, and how `Send` and `Sync` let the compiler check all of it.
 >
 > **Difficulty:** 🔴 Advanced
 
 The GIL (Global Interpreter Lock) is Python's biggest limitation for CPU-bound work.
 Rust has no GIL — threads run truly in parallel, and the type system prevents data races
-at compile time.
+at compile time. (This describes Python's default build. The separate
+[free-threaded build](https://docs.python.org/3/howto/free-threading-python.html) has no GIL, but no compile-time check either.)
 
 ```mermaid
 gantt
-    title CPU-bound Work: Python GIL vs Rust Threads
+    title CPU-bound Work: Python Threads vs Rust Threads
     dateFormat X
     axisFormat %s
-    section Python (GIL)
+    section Python (default build)
         Thread 1 :a1, 0, 4
         Thread 2 :a2, 4, 8
         Thread 3 :a3, 8, 12
@@ -26,384 +27,504 @@ gantt
         Thread 4 :b4, 0, 4
 ```
 
-> **Key insight**: Python threads run sequentially for CPU work (GIL serializes them). Rust threads run truly in parallel — 4 threads = ~4x speedup.
+> **Key insight**: Python threads take turns for CPU work. Rust threads run at the same time: with 4 threads on 4 free cores,
+> independent work can go up to 4 times as fast.
 >
 > 📌 **Prerequisite**: Make sure you're comfortable with [Ch. 6 — Ownership and Borrowing](ch06-ownership-and-borrowing.md) before tackling this chapter. `Arc`, `Mutex`, and move closures all build on ownership concepts.
 
-### Python's GIL Problem
+***
+
+## Starting Threads
+
+### Spawn and Join
+
+You give a thread a function to run, and you wait for it with `join`. In Rust, `join` also hands you the result.
+
 ```python
-# Python — threads don't help for CPU-bound work
+# Python — a thread has no return value, so use an executor
+from concurrent.futures import ThreadPoolExecutor
+
+
+def total(start, end):
+    return sum(range(start, end))
+
+with ThreadPoolExecutor() as pool:
+    low = pool.submit(total, 0, 500)
+    high = pool.submit(total, 500, 1000)
+    print(low.result() + high.result())  # 499500
+```
+
+```rust
+// Rust — join() waits, and returns what the closure returned
+use std::thread;
+
+fn total(start: u64, end: u64) -> u64 {
+    (start..end).sum()
+}
+
+fn main() {
+    let low = thread::spawn(|| total(0, 500));
+    let high = thread::spawn(|| total(500, 1000));
+
+    // join() gives a Result: it is Err if the thread panicked
+    println!("{}", low.join().unwrap() + high.join().unwrap());  // 499500
+}
+```
+
+If `main` ends first, Rust stops the other threads, finished or not. So keep the handles, and join them.
+
+### `move` — Give the Thread Its Data
+
+A spawned thread may live longer than the function that started it. So it may not borrow a local variable:
+
+```rust,compile_fail,E0373
+use std::thread;
+
+fn main() {
+    let names = vec!["Alice", "Bob"];
+    let handle = thread::spawn(|| println!("{names:?}"));  // ❌ E0373
+    handle.join().unwrap();
+}
+```
+
+```text
+error[E0373]: closure may outlive the current function, but it borrows `names`, which is owned by the current function
+help: to force the closure to take ownership of `names` (and any other referenced variables), use the `move` keyword
+```
+
+The compiler's advice is right. `move` (Ch. 14) makes the closure the owner of what it uses:
+
+```rust
+use std::thread;
+
+fn main() {
+    let names = vec!["Alice", "Bob"];
+    let handle = thread::spawn(move || {
+        println!("{names:?}");  // ["Alice", "Bob"]
+        names.len()
+    });
+    println!("{}", handle.join().unwrap());  // 2
+    // `names` moved into the thread, so main can no longer use it
+}
+```
+
+### Scoped Threads — Borrow Instead
+
+Often you only want to split some work and carry on when it is done. `thread::scope` promises that every thread
+inside it has finished before the scope ends. So these threads *may* borrow, with no `move` and no copies:
+
+```python
+# Python — leaving the `with` block waits for all threads
+from concurrent.futures import ThreadPoolExecutor
+
+scores = [90, 72, 84, 61]
+with ThreadPoolExecutor() as pool:
+    left = pool.submit(sum, scores[:2])   # a slice copies
+    right = pool.submit(sum, scores[2:])
+
+print(left.result() + right.result())     # 307
+print(scores)                             # [90, 72, 84, 61]
+```
+
+```rust
+// Rust — leaving the scope waits for all threads
+use std::thread;
+
+fn main() {
+    let scores = vec![90, 72, 84, 61];
+
+    let total = thread::scope(|s| {
+        let left = s.spawn(|| scores[..2].iter().sum::<i32>());   // borrows, no copy
+        let right = s.spawn(|| scores[2..].iter().sum::<i32>());
+        left.join().unwrap() + right.join().unwrap()
+    });
+
+    println!("{total}");     // 307
+    println!("{scores:?}");  // ✅ [90, 72, 84, 61] — still ours
+}
+```
+
+The borrowing rules from Ch. 6 still apply: many threads may read, or one may write.
+Two threads that both push to `scores` do not compile (E0499).
+
+> **Key insight**: A *data race* is two threads using the same data at once, while at least one of them writes.
+> "Many readers or one writer" rules that out, so the borrow checker prevents data races for free.
+
+***
+
+## Sharing Data That Changes
+
+### A Lock That Owns Its Data
+
+What if several threads really must change the same value? Then you need a lock, in both languages.
+
+```python
+# Python — the lock and the list are two separate things
 import threading
-import time
 
-counter = 0
+seen = []
+lock = threading.Lock()
 
-def increment(n):
-    global counter
-    for _ in range(n):
-        counter += 1  # NOT thread-safe! But GIL "protects" simple operations
+def add(item):
+    with lock:                # nothing complains if you forget this line
+        if item not in seen:
+            seen.append(item)
 
-threads = [threading.Thread(target=increment, args=(1_000_000,)) for _ in range(4)]
-start = time.perf_counter()
+threads = [threading.Thread(target=add, args=(i % 2,)) for i in range(4)]
 for t in threads:
     t.start()
 for t in threads:
     t.join()
-elapsed = time.perf_counter() - start
-
-print(f"Counter: {counter}")    # Might not be 4,000,000!
-print(f"Time: {elapsed:.2f}s")  # About the SAME as single-threaded (GIL)
-
-# For true parallelism, Python requires multiprocessing:
-from multiprocessing import Pool
-with Pool(4) as pool:
-    results = pool.map(cpu_work, data)  # Separate processes, pickle overhead
+print(sorted(seen))           # [0, 1]
 ```
 
-### Rust — True Parallelism, Compile-Time Safety
 ```rust
-use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::Arc;
+// Rust — the list is INSIDE the lock
+use std::sync::Mutex;
 use std::thread;
 
 fn main() {
-    let counter = Arc::new(AtomicI64::new(0));
+    let seen = Mutex::new(Vec::new());
 
-    let handles: Vec<_> = (0..4).map(|_| {
-        let counter = Arc::clone(&counter);
-        thread::spawn(move || {
-            for _ in 0..1_000_000 {
-                counter.fetch_add(1, Ordering::Relaxed);
-            }
-        })
-    }).collect();
-
-    for h in handles {
-        h.join().unwrap();
-    }
-
-    println!("Counter: {}", counter.load(Ordering::Relaxed)); // Always 4,000,000
-    // Runs on ALL cores — true parallelism, no GIL
-}
-```
-
-***
-
-## Thread Safety: Type System Guarantees
-
-### Python — Runtime Errors
-```python
-# Python — data races caught at runtime (or not at all)
-import threading
-
-shared_list = []
-
-def append_items(items):
-    for item in items:
-        shared_list.append(item)  # "Thread-safe" due to GIL for append
-        # But complex operations are NOT safe:
-        # if item not in shared_list:
-        #     shared_list.append(item)  # RACE CONDITION!
-
-# Using Lock for safety:
-lock = threading.Lock()
-def safe_append(items):
-    for item in items:
-        with lock:
-            if item not in shared_list:
-                shared_list.append(item)
-# Forgetting the lock? No compiler warning. Bug discovered in production.
-```
-
-### Rust — Compile-Time Errors
-```rust
-use std::sync::{Arc, Mutex};
-use std::thread;
-
-fn main() {
-    // Trying to share a Vec across threads without protection:
-    // let shared = vec![];
-    // thread::spawn(move || shared.push(1));
-    // ❌ Compile error: Vec is not Send/Sync without protection
-
-    // With Mutex (Rust's equivalent of threading.Lock):
-    let shared = Arc::new(Mutex::new(Vec::new()));
-
-    let handles: Vec<_> = (0..4).map(|i| {
-        let shared = Arc::clone(&shared);
-        thread::spawn(move || {
-            let mut data = shared.lock().unwrap(); // Lock is REQUIRED to access
-            data.push(i);
-            // Lock is automatically released when `data` goes out of scope
-            // No "forgetting to unlock" — RAII guarantees it
-        })
-    }).collect();
-
-    for h in handles {
-        h.join().unwrap();
-    }
-
-    println!("{:?}", shared.lock().unwrap()); // [0, 1, 2, 3] (order may vary)
-}
-```
-
-### Send and Sync Traits
-```rust
-// Rust uses two marker traits to enforce thread safety:
-
-// Send — "this type can be transferred to another thread"
-// Most types are Send. Rc<T> is NOT (use Arc<T> for threads).
-
-// Sync — "this type can be referenced from multiple threads"
-// Most types are Sync. Cell<T>/RefCell<T> are NOT (use Mutex<T>).
-
-// The compiler checks these automatically:
-// thread::spawn(move || { ... })
-//   ↑ The closure's captures must be Send
-//   ↑ Shared references must be Sync
-//   ↑ If they're not → compile error
-
-// Python has no equivalent. Thread safety bugs are discovered at runtime.
-// Rust catches them at compile time. This is "fearless concurrency."
-```
-
-### Concurrency Primitives Comparison
-
-| Python | Rust | Purpose |
-|--------|------|---------|
-| `threading.Lock()` | `Mutex<T>` | Mutual exclusion |
-| `threading.RLock()` | `Mutex<T>` (no reentrant) | Reentrant lock (use differently) |
-| `threading.RWLock` (N/A) | `RwLock<T>` | Multiple readers OR one writer |
-| `threading.Event()` | `Condvar` | Condition variable |
-| `queue.Queue()` | `mpsc::channel()` | Thread-safe channel |
-| `multiprocessing.Pool` | `rayon::ThreadPool` | Thread pool |
-| `concurrent.futures` | `rayon` / `tokio::spawn` | Task-based parallelism |
-| `threading.local()` | `thread_local!` | Thread-local storage |
-| N/A | `Atomic*` types | Lock-free counters and flags |
-
-### Mutex Poisoning
-
-If a thread **panics** while holding a `Mutex`, the lock becomes *poisoned*. Python has no equivalent — if a thread crashes holding a `threading.Lock()`, the lock stays stuck.
-
-```rust
-use std::sync::{Arc, Mutex};
-use std::thread;
-
-let data = Arc::new(Mutex::new(vec![1, 2, 3]));
-let data2 = Arc::clone(&data);
-
-let _ = thread::spawn(move || {
-    let mut guard = data2.lock().unwrap();
-    guard.push(4);
-    panic!("oops!");  // Lock is now poisoned
-}).join();
-
-// Subsequent lock attempts return Err(PoisonError)
-match data.lock() {
-    Ok(guard) => println!("Data: {guard:?}"),
-    Err(poisoned) => {
-        println!("Lock was poisoned! Recovering...");
-        let guard = poisoned.into_inner();
-        println!("Recovered: {guard:?}");  // [1, 2, 3, 4]
-    }
-}
-```
-
-### Atomic Ordering (brief note)
-
-The `Ordering` parameter on atomic operations controls memory visibility guarantees:
-
-| Ordering | When to use |
-|----------|-------------|
-| `Relaxed` | Simple counters where ordering doesn't matter |
-| `Acquire`/`Release` | Producer-consumer: writer uses `Release`, reader uses `Acquire` |
-| `SeqCst` | When in doubt — strictest ordering, most intuitive |
-
-Python's `threading` module hides these details behind the GIL. In Rust, you choose explicitly — use `SeqCst` until profiling shows you need something weaker.
-
-***
-
-## async/await Comparison
-
-Python and Rust both have `async`/`await` syntax, but they work very differently
-under the hood.
-
-### Python async/await
-```python
-# Python — asyncio for concurrent I/O
-import asyncio
-import aiohttp
-
-async def fetch_url(session, url):
-    async with session.get(url) as resp:
-        return await resp.text()
-
-async def main():
-    urls = ["https://example.com", "https://httpbin.org/get"]
-
-    async with aiohttp.ClientSession() as session:
-        tasks = [fetch_url(session, url) for url in urls]
-        results = await asyncio.gather(*tasks)
-
-    for url, result in zip(urls, results):
-        print(f"{url}: {len(result)} bytes")
-
-asyncio.run(main())
-
-# Python async is single-threaded (still GIL)!
-# It only helps with I/O-bound work (waiting for network/disk).
-# CPU-bound work in async still blocks the event loop.
-```
-
-### Rust async/await
-```rust
-// Rust — tokio for concurrent I/O (and CPU parallelism!)
-use reqwest;
-use tokio;
-use futures::future::join_all;  // add `futures` to Cargo.toml
-
-async fn fetch_url(url: &str) -> Result<String, reqwest::Error> {
-    reqwest::get(url).await?.text().await
-}
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let urls = vec!["https://example.com", "https://httpbin.org/get"];
-
-    let tasks: Vec<_> = urls.iter()
-        .map(|url| tokio::spawn(fetch_url(url)))  // No GIL limitation
-        .collect();                                 // Can use all CPU cores
-
-    let results = futures::future::join_all(tasks).await;
-
-    for (url, result) in urls.iter().zip(results) {
-        match result {
-            Ok(Ok(body)) => println!("{url}: {} bytes", body.len()),
-            Ok(Err(e)) => println!("{url}: error {e}"),
-            Err(e) => println!("{url}: task failed {e}"),
+    thread::scope(|s| {
+        for i in 0..4 {
+            let seen = &seen;               // lend the Mutex to the thread
+            s.spawn(move || {               // move the reference and `i`
+                let mut data = seen.lock().unwrap();  // the only way to the list
+                if !data.contains(&(i % 2)) {
+                    data.push(i % 2);
+                }
+            });                             // `data` goes out of scope: unlocked
         }
-    }
+    });
 
-    Ok(())
+    let mut data = seen.lock().unwrap();
+    data.sort();
+    println!("{data:?}");                   // [0, 1]
 }
 ```
 
-### Key Differences
+`lock()` returns a *guard*. It works like a `&mut` to the data, and it unlocks when it goes out of scope.
+There is no "forgot the lock", because without `lock()` you cannot reach the list.
 
-| Aspect | Python asyncio | Rust tokio |
-|--------|---------------|------------|
-| GIL | Still applies | No GIL |
-| CPU parallelism | ❌ Single-threaded | ✅ Multi-threaded |
-| Runtime | Built-in (asyncio) | External crate (tokio) |
-| Ecosystem | aiohttp, asyncpg, etc. | reqwest, sqlx, etc. |
-| Performance | Good for I/O | Excellent for I/O AND CPU |
-| Error handling | Exceptions | `Result<T, E>` |
-| Cancellation | `task.cancel()` | Drop the future |
-| Color problem | Sync ↔ async boundary | Same issue exists |
+### `Arc` — Shared Ownership
 
-### Simple Parallelism with Rayon
+Scoped threads can borrow the `Mutex`. Threads from `thread::spawn` cannot, and a value has only one owner. `Arc<T>` solves that:
+it puts the value behind a counter of owners, like Python's reference count, and frees it when the last owner is gone.
+`Arc::clone` adds an owner. It does not copy the data.
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let shared = Arc::new(Mutex::new(Vec::new()));
+    let mut handles = vec![];
+
+    for i in 0..4 {
+        let shared = Arc::clone(&shared);  // one more owner, same Mutex
+        handles.push(thread::spawn(move || {
+            shared.lock().unwrap().push(i);
+        }));
+    }
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    println!("{:?}", shared.lock().unwrap());  // [0, 1, 2, 3] (order may vary)
+}
+```
+
+Read `Arc<Mutex<T>>` from the outside in: many owners (`Arc`) of one lock (`Mutex`) around one value (`T`).
+
+### Two Ways to Forget It
+
+What happens without `Arc` and `Mutex`? With a `Vec`, the compiler stops you, because the list has moved:
+
+```rust,compile_fail,E0382
+use std::thread;
+
+fn main() {
+    let mut items = vec![];
+    let handle = thread::spawn(move || items.push(1));  // items moves into the thread
+    handle.join().unwrap();
+    println!("{}", items.len());  // ❌ E0382: borrow of moved value: `items`
+}
+```
+
+With a plain integer it compiles! Integers are `Copy`, so `move` gives each thread its own copy:
+
+```rust
+use std::thread;
+
+fn main() {
+    let mut counter = 0;
+    let mut handles = vec![];
+    for _ in 0..10 {
+        handles.push(thread::spawn(move || {
+            for _ in 0..1000 {
+                counter += 1;    // ⚠️ changes this thread's own copy
+            }
+        }));
+    }
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    println!("{counter}");       // 0 — the original never changed
+}
+```
+
+There is no data race here, but there is a bug. The compiler only warns that the counted value is never read, so take that warning seriously.
+
+### What a Lock Does Not Solve
+
+Rust prevents data races, not every concurrency bug. Two threads that wait for each other's lock still hang forever (a *deadlock*),
+and so can one thread that locks the same `Mutex` twice. Keep guards short-lived.
+
+A crash is handled differently too. In Python, `with lock:` releases the lock when an exception passes through, and the next
+thread carries on, maybe with half-updated data. If a Rust thread **panics** while holding the lock, the `Mutex` becomes *poisoned*, so that you find out:
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let data = Arc::new(Mutex::new(vec![1, 2, 3]));
+    let data2 = Arc::clone(&data);
+
+    let _ = thread::spawn(move || {
+        let mut guard = data2.lock().unwrap();
+        guard.push(4);
+        panic!("oops!");  // the lock is now poisoned
+    }).join();
+
+    if let Err(poisoned) = data.lock() {
+        let guard = poisoned.into_inner();  // you can still get the data
+        println!("Recovered: {guard:?}");   // Recovered: [1, 2, 3, 4]
+    }
+}
+```
+
+This is why everybody writes `.lock().unwrap()`: if another thread crashed halfway, stop here too.
+
+***
+
+## `Send` and `Sync` in Plain Words
+
+How does the compiler know what is safe? Two traits, which it implements for your types automatically:
+
+| Trait | Means | Not for |
+|-------|-------|---------|
+| `Send` | "You may give this to another thread" | `Rc<T>` |
+| `Sync` | "Several threads may look at this at once" | `Rc<T>`, `Cell<T>`, `RefCell<T>` |
+
+Almost everything is both, including `i32`, `String` and `Vec<i32>`. A struct is `Send` if all its fields are, and the same goes for `Sync`.
+The exceptions are mostly the single-threaded tools of Ch. 15. `Rc` is a cheaper `Arc` whose counter is not safe to share:
+
+```rust,compile_fail,E0277
+use std::rc::Rc;
+use std::thread;
+
+fn main() {
+    let name = Rc::new(String::from("Alice"));
+    thread::spawn(move || println!("{name}"));  // ❌ E0277: `Rc<String>` cannot be sent between threads safely
+}
+```
+
+**The fix**: use `Arc` instead of `Rc`, and `Mutex` instead of `RefCell`.
+
+You will rarely write `Send` or `Sync` yourself, but you will meet them in error messages. Python has no equivalent:
+whether an object is safe to share is in its documentation, if you are lucky.
+
+***
+
+## Channels: Send Data Instead of Sharing It
+
+Often you need no lock at all. Let the threads *send* their results to one place. Python has `queue.Queue`,
+and Rust has `mpsc::channel`, which gives you a sender and a receiver.
+
 ```python
-# Python — multiprocessing for CPU parallelism
-from multiprocessing import Pool
+# Python — the threads put, the main thread gets
+import threading
+from queue import Queue
 
-def process_item(item):
-    return heavy_computation(item)
+queue = Queue()
 
-with Pool(8) as pool:
-    results = pool.map(process_item, items)
+def worker(n):
+    queue.put(n * n)
+
+for n in range(1, 4):
+    threading.Thread(target=worker, args=(n,)).start()
+
+total = 0
+for _ in range(3):         # you must know how many to expect
+    total += queue.get()
+print(total)               # 14
 ```
 
 ```rust
-// Rust — rayon for effortless CPU parallelism (one line change!)
+// Rust — the threads send, the main thread receives
+use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();  // tx = transmitter, rx = receiver
+
+    for n in 1..=3 {
+        let tx = tx.clone();         // one sender per thread
+        thread::spawn(move || tx.send(n * n).unwrap());
+    }
+    drop(tx);                        // drop our own sender, or the loop never ends
+
+    let mut total = 0;
+    for value in rx {                // ends when all senders are gone
+        total += value;
+    }
+    println!("{total}");             // 14
+}
+```
+
+`mpsc` means "multiple producers, single consumer": many senders, but only **one** receiver.
+Sending moves the value, so the sending thread cannot change it afterwards. In Python, both threads would still hold the same object.
+
+***
+
+## Rayon: Parallel Loops
+
+For "do this to every item, on all cores", you do not need to manage threads. In Python you would use processes.
+In Rust you add a crate, with `cargo add rayon`, and change one word.
+
+```python
+# Python — processes for CPU parallelism
+from multiprocessing import Pool
+
+
+def is_prime(n):
+    return n > 1 and all(n % d for d in range(2, int(n**0.5) + 1))
+
+if __name__ == "__main__":           # needed: each worker imports this file
+    with Pool() as pool:
+        flags = pool.map(is_prime, range(10_000))
+    print(sum(flags))                # 1229
+```
+
+```rust
+// Rust — .iter() becomes .par_iter()
 use rayon::prelude::*;
 
-// Sequential:
-let results: Vec<_> = items.iter().map(|item| heavy_computation(item)).collect();
+fn is_prime(n: u64) -> bool {
+    n > 1 && (2..=n.isqrt()).all(|d| n % d != 0)
+}
 
-// Parallel (change .iter() to .par_iter() — that's it!):
-let results: Vec<_> = items.par_iter().map(|item| heavy_computation(item)).collect();
+fn main() {
+    let numbers: Vec<u64> = (0..10_000).collect();
 
-// No pickle, no process overhead, no serialization.
-// Rayon automatically distributes work across cores.
+    let one_core = numbers.iter().filter(|n| is_prime(**n)).count();
+    let all_cores = numbers.par_iter().filter(|n| is_prime(**n)).count();
+
+    println!("{one_core} {all_cores}");  // 1229 1229
+}
 ```
+
+Rayon divides the items over your cores, and `collect()` keeps them in the original order. The threads share memory,
+so nothing is pickled. The compiler still checks the closure: one that changes a shared variable does not compile.
+
+Parallel is not always faster. For small lists or tiny steps, dividing the work costs more than it saves, so measure with `--release`.
+
+***
+
+## Which Tool When?
+
+| Python | Rust | Use it for |
+|--------|------|------------|
+| `threading.Thread` | `thread::spawn` | A thread that runs on its own |
+| `with ThreadPoolExecutor()` | `thread::scope` | Splitting work, then carrying on |
+| `multiprocessing.Pool` | `rayon` | The same work on many items |
+| `queue.Queue()` | `mpsc::channel()` | Passing data between threads (one receiver) |
+| `threading.Lock()` | `Mutex<T>` | One thread at a time |
+| none | `RwLock<T>` | Many readers OR one writer |
+| `threading.Condition()` | `Condvar` | Waiting until something changes |
+| `threading.RLock()` | none in stable `std` | Locking twice in the same thread |
+| `threading.local()` | `thread_local!` | One value per thread |
+| none | `AtomicU64`, `AtomicBool`, ... | Counters and flags without a lock |
+
+An atomic counter looks like `counter.fetch_add(1, Ordering::Relaxed)`. The `Ordering` says what other threads may assume about
+the memory *around* it: `Relaxed` is fine for a plain counter, and `SeqCst` is the strictest, so choose that when in doubt.
+
+Threads are for *computing* at the same time. For *waiting* on many things at once, such as network requests, both languages have
+`async`/`await`, and CPU-heavy work blocks the event loop in both. That is the subject of Ch. 18.
 
 ---
 
 ## 💼 Case Study: Parallel Image Processing Pipeline
 
-A data science team processes 50,000 satellite images nightly. Their Python pipeline uses `multiprocessing.Pool`:
+A data science team processes thousands of satellite images every night (an illustrative example).
+Their Python pipeline uses `multiprocessing.Pool`:
 
 ```python
 # Python — multiprocessing for CPU-bound image work
-import multiprocessing
-from PIL import Image
-import numpy as np
+from multiprocessing import Pool
+
+from pipeline import classify, detect_edges, load_image  # the team's own code
+
 
 def process_image(path: str) -> dict:
-    img = np.array(Image.open(path))
-    # CPU-intensive: histogram equalization, edge detection, classification
-    histogram = np.histogram(img, bins=256)[0]
-    edges = detect_edges(img)       # ~200ms per image
-    label = classify(edges)          # ~100ms per image
-    return {"path": path, "label": label, "edge_count": len(edges)}
+    edges = detect_edges(load_image(path))
+    return {"path": path, "label": classify(edges), "edge_count": len(edges)}
 
-# Problem: each subprocess copies the full Python interpreter
-# Memory: 50MB per worker × 16 workers = 800MB overhead
-# Startup: 2-3 seconds to fork and pickle arguments
-with multiprocessing.Pool(16) as pool:
-    results = pool.map(process_image, image_paths)  # ~4.5 hours for 50k images
+if __name__ == "__main__":
+    paths = ["sea.tif", "broken.tif", "city.tif"]
+    with Pool() as pool:
+        results = pool.map(process_image, paths)  # one bad image: map raises, no results
+    print(f"Processed {len(results)} images")
 ```
 
-**Pain points**: 800MB memory overhead from forking, pickle serialization of arguments/results, GIL prevents using threads, error handling is opaque (exceptions in workers are hard to debug).
+**Pain points**: every worker is a full Python process with its own memory, arguments and results are pickled on the way in and out,
+and one broken image costs you the whole `map`, unless you catch the error in the worker.
 
 ```rust
+// Rust — rayon: threads that share memory, and errors as values
 use rayon::prelude::*;
-use image::GenericImageView;
 
+# fn load_image(path: &str) -> Result<Vec<u8>, String> {
+#     if path == "broken.tif" { Err(format!("{path}: not an image")) } else { Ok(path.bytes().collect()) }
+# }
+# fn detect_edges(image: &[u8]) -> Vec<u8> { image.to_vec() }
+# fn classify(edges: &[u8]) -> String { if edges.len() > 7 { "city".into() } else { "sea".into() } }
 struct ImageResult {
     path: String,
     label: String,
     edge_count: usize,
 }
 
-fn process_image(path: &str) -> Result<ImageResult, image::ImageError> {
-    let img = image::open(path)?;
-    // Application-specific functions (implement for your use case)
-    let histogram = compute_histogram(&img);       // ~50ms (no numpy overhead)
-    let edges = detect_edges(&img);                // ~40ms (SIMD-optimized)
-    let label = classify(&edges);                  // ~20ms
+fn process_image(path: &str) -> Result<ImageResult, String> {
+    let image = load_image(path)?;     // load_image, detect_edges and classify
+    let edges = detect_edges(&image);  // are the team's own functions
     Ok(ImageResult {
         path: path.to_string(),
-        label,
+        label: classify(&edges),
         edge_count: edges.len(),
     })
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let paths: Vec<String> = load_image_paths()?;
+fn main() {
+    let paths = ["sea.tif", "broken.tif", "city.tif"];
 
-    // Rayon automatically uses all CPU cores — no forking, no pickle, no GIL
-    let results: Vec<ImageResult> = paths
-        .par_iter()                                // Parallel iterator
-        .filter_map(|p| process_image(p).ok())     // Skip errors gracefully
-        .collect();                                // Collect in parallel
+    let results: Vec<_> = paths.par_iter().map(|path| process_image(path)).collect();
 
-    println!("Processed {} images", results.len());
-    Ok(())
+    for result in results {
+        match result {
+            Ok(image) => println!("{}: {} ({} edges)", image.path, image.label, image.edge_count),
+            Err(e) => eprintln!("skipped {e}"),  // reported, and the rest carries on
+        }
+    }
 }
-// 50k images in ~35 minutes (vs 4.5 hours in Python)
-// Memory: ~50MB total (shared threads, no forking)
 ```
 
-**Results**:
-| Metric | Python (multiprocessing) | Rust (rayon) |
-|--------|------------------------|--------------|
-| Time (50k images) | ~4.5 hours | ~35 minutes |
-| Memory overhead | 800MB (16 workers) | ~50MB (shared) |
-| Error handling | Opaque pickle errors | `Result<T, E>` at every step |
-| Startup cost | 2–3s (fork + pickle) | None (threads) |
+> **Key lesson**: For CPU-bound parallel work, threads and Rayon replace `multiprocessing`: shared memory, no pickling,
+> a `Result` for every image, and a compiler that checks what the threads share.
 
-> **Key lesson**: For CPU-bound parallel work, Rust's threads + rayon replace Python's `multiprocessing` with zero serialization overhead, shared memory, and compile-time safety.
+> 📌 **See also**: [Ch. 14 — Closures and Iterators](ch14-closures-and-iterators.md) for `move` and the iterator methods that Rayon copies.
 
 ---
 
@@ -439,15 +560,16 @@ fn main() {
         handle.join().unwrap();
     }
 
-    println!("Final count: {}", *counter.lock().unwrap());
+    println!("Final count: {}", *counter.lock().unwrap());  // 10000
 }
 ```
 
-**Key takeaway**: `Arc<Mutex<T>>` is Rust's equivalent of Python's `lock = threading.Lock()` + shared variable — but Rust *won't compile* if you forget the `Arc` or `Mutex`. Python happily runs a racy program and gives you wrong answers silently.
+**Key takeaway**: `Arc<Mutex<T>>` is Rust's equivalent of Python's `lock = threading.Lock()` + shared variable, but in Rust the threads *cannot* change
+the shared value without it. Watch out for the one trap: a plain integer is copied into each thread, and you print 0.
+
+**Bonus**: With `thread::scope` you can drop the `Arc`. And if each thread counts for itself and returns its number through `join()`, you can drop the `Mutex` too.
 
 </details>
 </details>
 
 ***
-
-
