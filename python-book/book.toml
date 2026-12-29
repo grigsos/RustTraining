@@ -11,6 +11,7 @@ build-dir = "book"
 edition = "2024"
 
 [output.html]
+no-section-label = true   # the chapter titles already carry their number
 git-repository-url = "https://github.com/grigsos/RustTraining"
 default-theme = "light"
 preferred-dark-theme = "ayu"
