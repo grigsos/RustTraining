@@ -12,12 +12,14 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"   # rustup installs here
 bad=0
 python3 tools/check_links.py || bad=1
-cargo build -q --manifest-path tools/snippet-deps/Cargo.toml || exit 1
-deps="$PWD/tools/snippet-deps/target/debug/deps"
+flags=()
+while IFS= read -r flag; do flags+=("$flag"); done < <(
+  cargo build -q --message-format=json --manifest-path tools/snippet-deps/Cargo.toml | uv run --no-project -q --python 3.15 tools/dep_flags.py)
+[ ${#flags[@]} -gt 0 ] || { echo "snippet-deps did not build"; exit 1; }
 [ $# -eq 0 ] && set -- $(cd python-book/src && ls ch*.md | sed 's/\.md$//')
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for c in "$@"; do
-  if rustdoc --test --edition 2024 -L "$deps" "python-book/src/$c.md" >"$tmp/$c" 2>&1; then
+  if rustdoc --test --edition 2024 "${flags[@]}" "python-book/src/$c.md" >"$tmp/$c" 2>&1; then
     echo "ok    $c: $(awk '/^test result/{p+=$4; i+=$8} END{print p" passed, "i" ignored"}' "$tmp/$c")"
   else echo "FAIL  $c"; grep -E '^test .*FAILED|^error|^test result|^Test ' "$tmp/$c" | sort | uniq -c | head -40; bad=1; fi
 done
