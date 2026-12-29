@@ -559,7 +559,7 @@ Return a reference only when it points into one of the inputs.
 > **Key insight**: The signature is a promise. `&` says "I only look", `&mut` says "I will change it",
 > and a plain type says "it is mine now". In Python you would have to read the function body, or trust the docstring.
 
-Sometimes one owner is not enough, and Ch. 15 covers the tools for that: `Box`, `Rc`, `RefCell` and lifetimes in structs.
+Sometimes one owner is not enough, and [Ch. 15](ch15-lifetimes-and-smart-pointers.md) covers the tools for that: `Box`, `Rc`, `RefCell` and lifetimes in structs.
 
 > 📌 **See also**: [Ch. 17 — Concurrency](ch17-concurrency.md) shows what these rules do for you when several threads share data.
 

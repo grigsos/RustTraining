@@ -322,7 +322,7 @@ How does the compiler know what is safe? Two traits, which it implements for you
 | `Sync` | "Several threads may look at this at once" | `Rc<T>`, `Cell<T>`, `RefCell<T>` |
 
 Almost everything is both, including `i32`, `String` and `Vec<i32>`. A struct is `Send` if all its fields are, and the same goes for `Sync`.
-The exceptions are mostly the single-threaded tools of Ch. 15. `Rc` is a cheaper `Arc` whose counter is not safe to share:
+The exceptions are mostly the single-threaded tools of [Ch. 15](ch15-lifetimes-and-smart-pointers.md). `Rc` is a cheaper `Arc` whose counter is not safe to share:
 
 ```rust,compile_fail,E0277
 use std::rc::Rc;

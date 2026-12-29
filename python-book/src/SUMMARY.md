@@ -30,6 +30,7 @@
 - [12. Traits and Generics](ch12-traits-and-generics.md)
 - [13. From and Into Traits](ch13-from-and-into-traits.md)
 - [14. Closures and Iterators](ch14-closures-and-iterators.md)
+- [15. Lifetimes and Smart Pointers](ch15-lifetimes-and-smart-pointers.md)
 
 ---
 

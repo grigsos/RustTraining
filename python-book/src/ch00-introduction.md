@@ -116,6 +116,9 @@ systems language with compile-time memory safety.
 - [Iterators vs Generators](ch14-closures-and-iterators.md#iterators-vs-generators)
 - [Sorting and Finding the Biggest](ch14-closures-and-iterators.md#sorting-and-finding-the-biggest)
 
+#### 15. Lifetimes and Smart Pointers 🔴
+- [References in structs, `Box`, `Rc`, `RefCell`, `Weak`](ch15-lifetimes-and-smart-pointers.md)
+
 ### Part IV — Concurrency
 
 #### 17. Threads 🔴

@@ -376,7 +376,7 @@ for animal in &animals {
 
 Why the `Box`? Items in a `Vec` must all have the same size, and a `Dog` may be bigger than a `Cat`.
 A `Box` puts the value on the heap and owns it, so the `Vec` only stores pointers of equal size. That is
-how a Python list works all the time. Ch. 15 has more on `Box`. If you only look at the value, `&dyn Animal` is enough.
+how a Python list works all the time. [Ch. 15](ch15-lifetimes-and-smart-pointers.md) has more on `Box`. If you only look at the value, `&dyn Animal` is enough.
 
 ### Which One Should I Use?
 
@@ -533,7 +533,7 @@ You don't need to learn this table. Come back when you miss a dunder method.
 | `__add__`, `__sub__`, `__mul__` | `Add`, `Sub`, `Mul` | Operators |
 | `__getitem__` | `Index` | Indexing with `[]` |
 | `__enter__` / `__exit__` | `Drop` | Cleanup when the owner goes out of scope, no `with` needed |
-| (no equivalent) | `Deref` | Lets a `Box<T>` be used like a `T` (Ch. 15) |
+| (no equivalent) | `Deref` | Lets a `Box<T>` be used like a `T` ([Ch. 15](ch15-lifetimes-and-smart-pointers.md)) |
 | (no equivalent) | `Send` / `Sync` | Safe to use from several threads |
 
 Three dunders are not traits but ordinary functions or methods, by convention: `__init__` is `new()`,
