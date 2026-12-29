@@ -112,8 +112,8 @@ flowchart LR
 
     Python ~~~ Rust
     subgraph Rust ["Rust — Expressions"]
-        R1["let result = if cond"] --> R2["{ 'yes' }"]
-        R1 --> R3["{ 'no' }"]
+        R1["let result = if cond"] --> R2["{ #quot;yes#quot; }"]
+        R1 --> R3["{ #quot;no#quot; }"]
         R2 --> R4["value returned directly"]
         R3 --> R4
     end
@@ -122,10 +122,11 @@ flowchart LR
 ```
 
 > **The semicolon rule**: In Rust, the last expression in a block **without a semicolon**
-> is the block's return value. Adding a semicolon makes it a statement (returns `()`).
+> is the block's return value. Adding a semicolon makes it a statement, and the block
+> gives `()` instead: Rust's "nothing", close to Python's `None`.
 > This trips up Python developers initially — it's like an implicit `return`.
 
-One semicolon too many is probably the first compiler error you will meet:
+One semicolon too many is a mistake everybody makes in the first week:
 
 ```rust,compile_fail,E0308
 fn add_one(x: i32) -> i32 {
@@ -337,6 +338,7 @@ lo, hi = min_max([3, 1, 4, 1, 5])
 ```rust
 // Rust — return a tuple (same concept!)
 fn min_max(numbers: &[i32]) -> (i32, i32) {
+    // min() gives a reference to the number; `*` gets the number itself (Ch. 6)
     let min = *numbers.iter().min().unwrap();  // unwrap() crashes if the list is empty,
     let max = *numbers.iter().max().unwrap();  // just as Python's min([]) raises (Ch. 10)
     (min, max)

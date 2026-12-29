@@ -423,8 +423,8 @@ for raw in ["  Alice ", "Zoë", " Émile", "   "]:
          | 0 chars, 0 bytes
 ```
 
-**Hints**: `for raw in [...] { }` loops over the names. `.len()` returns a `usize`, which cannot go below
-zero, so `0 - 1` panics here. `n.saturating_sub(1)` stops at 0.
+**Hints**: `for raw in [...] { }` loops over the names. `.len()` and `.count()` return a `usize`, which
+cannot go below zero, so `0 - 1` overflows ([Ch. 3](ch03-built-in-types-and-variables.md)). `n.saturating_sub(1)` stops at 0.
 
 <details>
 <summary>🔑 Solution</summary>

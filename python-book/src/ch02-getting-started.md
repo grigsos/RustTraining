@@ -336,7 +336,6 @@ cargo new hello_rust && cd hello_rust
 ```
 
 ```rust
-// src/main.rs
 fn main() {
     let name = "Pythonista";
     let mut count = 0;

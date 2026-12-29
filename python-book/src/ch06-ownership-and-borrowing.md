@@ -9,8 +9,7 @@ This is the hardest concept for Python developers. In Python, you never think ab
 who "owns" data — the interpreter counts references and cleans up. In Rust, every value has
 exactly one owner, and the compiler tracks this at compile time.
 
-The examples use `String` and `Vec`. A `Vec` is a growable list, like Python's `list`, and
-`vec![1, 2, 3]` creates one.
+The examples use `String` and `Vec`, the growable list you have already seen as `vec![1, 2, 3]`.
 
 ### Python Shares, Rust Has One Owner
 
@@ -175,6 +174,9 @@ Rust:    One person owns the book. They can:
 `&scores` lends the list. The function can read it, and the caller still owns it afterwards.
 In a signature, `&[i32]` means "a borrowed view of a list of `i32`".
 
+This is also why Rust has two string types: a `String` owns its text and frees it, and a `&str` only
+borrows text that something else owns.
+
 ```python
 # Python — nothing in the signature says "I only read this"
 def average(scores):
@@ -190,9 +192,9 @@ print(scores)            # [90, 72, 84]
 fn average(scores: &[i32]) -> f64 {
     let mut total = 0;
     for score in scores {
-        total += score;
+        total += score;   // score is a reference; reading it in a sum works without `*`
     }
-    total as f64 / scores.len() as f64
+    total as f64 / scores.len() as f64   // a usize has no f64::from, so `as` it is
 }
 
 let scores = vec![90, 72, 84];
@@ -249,7 +251,7 @@ print(scores)            # [75, 85, 100]
 // Rust — &mut in the signature AND in the call
 fn add_bonus(scores: &mut Vec<i32>) {
     for score in scores.iter_mut() {  // lend each number, one at a time
-        *score += 5;                  // * = the value behind the reference
+        *score += 5;                  // to change the value behind the reference, you need `*`
     }
     scores.push(100);
 }
@@ -400,7 +402,7 @@ println!("{result}");                 // ...but result might point to it
 
 You will see these four errors often in your first weeks. Each one comes from a habit that is fine in Python.
 Read the first line, then the underlined lines from top to bottom: they tell the story in order.
-`rustc --explain E0382` prints a longer explanation, also offline.
+The messages are shortened here. `rustc --explain` (Ch. 2) works for all four.
 
 ### E0382: You Used a Value After Giving It Away
 

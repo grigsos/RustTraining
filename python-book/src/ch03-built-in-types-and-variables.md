@@ -283,7 +283,7 @@ fn find(key: &str) -> Option<i32> {
 
 // Generic types
 fn first(items: &[i32]) -> Option<i32> {
-    items.first().copied()
+    items.first().copied()   // copied(): the number itself, not a reference to it
 }
 
 // Type aliases
@@ -292,7 +292,7 @@ type Scores = HashMap<String, Vec<i32>>;
 
 fn main() {
     println!("{}", add(1, 2));               // 3
-    println!("{:?}", find("answer"));        // Some(42)
+    println!("{:?}", find("answer"));        // Some(42) — {:?} is like repr(), see Ch. 4
     println!("{:?}", first(&[]));            // None
 }
 ```
@@ -387,7 +387,8 @@ println!("{}", (-7_i32).div_euclid(2));  // -4
 println!("{}", (-7_i32).rem_euclid(2));  // 1
 ```
 
-The negative `%` bites when you wrap an index, such as `(i - 1) % n`: Python gives a valid index, Rust gives `-1`.
+The negative `%` bites when you wrap an index, such as `(i - 1) % n` with `i = 0`. Python gives the last index.
+Rust gives `-1` for an `i32`, and for a `usize` the `i - 1` overflows before `%` even runs. Write `(i + n - 1) % n` instead.
 
 ### 3. `as` Never Complains
 
