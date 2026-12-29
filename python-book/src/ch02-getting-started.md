@@ -1,7 +1,7 @@
 ## Installation and Setup
 
-> **What you'll learn:** How to install Rust and its toolchain, the Cargo build system vs pip/Poetry,
-> IDE setup, your first `Hello, world!` program, and essential Rust keywords mapped to Python equivalents.
+> **What you'll learn:** How to install Rust and its toolchain, how Cargo compares to `uv`, `ruff` and `ty`,
+> IDE setup, your first `Hello, world!` program, a daily loop to work in, and how to read a compiler error.
 >
 > **Difficulty:** 🟢 Beginner
 
@@ -9,63 +9,76 @@
 ```bash
 # Install Rust via rustup (Linux/macOS/WSL)
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+# Windows without WSL: download and run rustup-init.exe from https://rustup.rs
+
+# "cargo: command not found"? Open a new terminal, or run:
+source "$HOME/.cargo/env"
+
+# "linker not found"? Rust borrows the system's C linker:
+#   macOS:          xcode-select --install
+#   Debian/Ubuntu:  sudo apt install build-essential
 
 # Verify installation
 rustc --version     # Rust compiler
-cargo --version     # Build tool + package manager (like pip + setuptools combined)
+cargo --version     # Build tool + package manager (like uv)
 
 # Update Rust
 rustup update
 ```
 
+`rustup` manages Rust versions, the way `uv python install` manages Python versions. It also installs the
+documentation: `rustup doc` opens it in your browser, no network needed.
+
 ### Rust Tools vs Python Tools
 
-| Purpose | Python | Rust |
-|---------|--------|------|
-| Language runtime | `python` (interpreter) | `rustc` (compiler, rarely called directly) |
-| Package manager | `pip` / `poetry` / `uv` | `cargo` (built-in) |
-| Project config | `pyproject.toml` | `Cargo.toml` |
-| Lock file | `poetry.lock` / `requirements.txt` | `Cargo.lock` |
-| Virtual env | `venv` / `conda` | Not needed (deps are per-project) |
-| Formatter | `black` / `ruff format` | `rustfmt` (built-in: `cargo fmt`) |
-| Linter | `ruff` / `flake8` / `pylint` | `clippy` (built-in: `cargo clippy`) |
-| Type checker | `mypy` / `pyright` | Built into compiler (always on) |
-| Test runner | `pytest` | `cargo test` (built-in) |
-| Docs | `sphinx` / `mkdocs` | `cargo doc` (built-in) |
-| REPL | `python` / `ipython` | None (use `cargo test` or Rust Playground) |
+This book uses `uv`, `ruff` and `ty` on the Python side. If you use other tools, the last column is for you.
+
+| Purpose | Python | Rust | Older Python tools |
+|---------|--------|------|--------------------|
+| Run code | `python` (interpreter) | `rustc` (compiler, rarely called directly) | |
+| Package manager | `uv` | `cargo` (built-in) | `pip`, `poetry` |
+| Project config | `pyproject.toml` | `Cargo.toml` | `setup.py` |
+| Lock file | `uv.lock` | `Cargo.lock` | `poetry.lock`, `requirements.txt` |
+| Virtual env | `.venv` (uv manages it) | Not needed (deps are per-project) | `venv`, `conda` |
+| Formatter | `ruff format` | `rustfmt` (built-in: `cargo fmt`) | `black` |
+| Linter | `ruff check` | `clippy` (built-in: `cargo clippy`) | `flake8`, `pylint` |
+| Type checker | `ty check` | Built into the compiler (`cargo check`) | `mypy`, `pyright` |
+| Test runner | `pytest` | `cargo test` (built-in) | `unittest` |
+| Docs | `sphinx` / `mkdocs` | `cargo doc` (built-in) | |
+| REPL | `python` / `ipython` | None built in (use the [Rust Playground](https://play.rust-lang.org)) | |
 
 ### IDE Setup
 
 **VS Code** (recommended):
 ```text
 Extensions to install:
-- rust-analyzer        ← Essential: IDE features, type hints, completions
+- rust-analyzer        ← Essential: errors as you type, inferred types, completions
 - Even Better TOML     ← Syntax highlighting for Cargo.toml
 - CodeLLDB             ← Debugger support
 
 # Python equivalent mapping:
-# rust-analyzer ≈ Pylance (but with 100% type coverage, always)
-# cargo clippy  ≈ ruff (but checks correctness, not just style)
+# rust-analyzer ≈ ty in your editor (but every Rust value has a known type)
+# cargo clippy  ≈ ruff check (but it also sees types and ownership)
 ```
 
 ***
 
 ## Your First Rust Program
 
-### Python Hello World
+### Hello World, Twice
+
 ```python
-# hello.py — just run it
-print("Hello, World!")
+# Python — hello.py, just run it
+print("Hello, world!")
 
 # Run:
-# python hello.py
+# uv run hello.py
 ```
 
-### Rust Hello World
 ```rust
-// src/main.rs — must be compiled first
+// Rust — src/main.rs, must be compiled first
 fn main() {
-    println!("Hello, World!");   // println! is a macro (note the !)
+    println!("Hello, world!");   // println! is a macro (note the !)
 }
 
 // Build and run:
@@ -81,29 +94,36 @@ Python:                              Rust:
 - Indentation = blocks               - Curly braces {} = blocks
 - print() is a function              - println!() is a macro (the ! matters)
 - No semicolons                      - Semicolons end statements
-- No type declarations               - Types inferred but always known
-- Interpreted (run directly)         - Compiled (cargo build, then run)
-- Errors at runtime                  - Most errors at compile time
+- Type hints are optional            - Types inferred but always known
+- Interpreted (run directly)         - Compiled (cargo run does both steps)
+- Many errors at runtime             - Many of those at compile time
 ```
 
 ### Creating Your First Project
 ```bash
 # Python                              # Rust
-mkdir myproject                        cargo new myproject
+uv init myproject                      cargo new myproject
 cd myproject                           cd myproject
-python -m venv .venv                   # No virtual env needed
-source .venv/bin/activate              # No activation needed
-# Create files manually               # src/main.rs already created
+uv run myproject                       cargo run
+# Hello from myproject!                # Hello, world!
+```
 
-# Python project structure:            Rust project structure:
-# myproject/                           myproject/
-# ├── pyproject.toml                   ├── Cargo.toml        (like pyproject.toml)
-# ├── src/                             ├── src/
-# │   └── myproject/                   │   └── main.rs       (entry point)
-# │       ├── __init__.py              └── (no __init__.py needed)
-# │       └── main.py
-# └── tests/
-#     └── test_main.py
+Both tools write a small project that already runs:
+
+```text
+Python:                                Rust:
+myproject/                             myproject/
+├── .gitignore                         ├── .gitignore
+├── .python-version                    ├── Cargo.toml        (like pyproject.toml)
+├── README.md                          └── src/
+├── pyproject.toml                         └── main.rs       (entry point)
+└── src/
+    └── myproject/
+        └── __init__.py   (has main())
+
+Added by the first run:                Added by the first run:
+├── .venv/                             ├── target/           (build output)
+└── uv.lock                            └── Cargo.lock        (like uv.lock)
 ```
 
 ```mermaid
@@ -112,8 +132,7 @@ graph LR
         PP["pyproject.toml"] --- PS["src/"]
         PS --- PM["myproject/"]
         PM --- PI["__init__.py"]
-        PM --- PMN["main.py"]
-        PP --- PT["tests/"]
+        PP --- PV[".venv/ (auto-generated)"]
     end
     subgraph Rust ["Rust Project"]
         RC["Cargo.toml"] --- RS["src/"]
@@ -125,11 +144,86 @@ graph LR
     style Rust fill:#d4edda
 ```
 
-> **Key difference**: Rust projects are simpler — no `__init__.py`, no virtual environments, no `setup.py` vs `setup.cfg` vs `pyproject.toml` confusion. Just `Cargo.toml` + `src/`.
+Both also start a git repository, unless you are already inside one. In that case they skip `.gitignore` too,
+so make sure `target/` is ignored: it gets big.
+
+> **Key insight**: If you know `uv`, you already know the shape of Cargo. The main thing missing is the virtual environment: Rust has nothing to activate and no `__init__.py` to add. Just `Cargo.toml` + `src/`.
 
 ***
 
-## Cargo vs pip/Poetry
+## The Daily Loop
+
+You will run a handful of commands all day. Here they are beside the ones you know:
+
+| Python | Rust | What it tells you |
+|--------|------|-------------------|
+| `uv run ty check` | `cargo check` | Do the types fit? In Rust, also: is the memory use safe? |
+| `uv run myproject` | `cargo run` | Does it do what you wanted? |
+| `uv run pytest` | `cargo test` | Does it still do what you wanted? |
+| `uv run ruff check` | `cargo clippy` | Is there a better way to write this? |
+| `uv run ruff format` | `cargo fmt` | Nothing, it just tidies up |
+
+On the Python side, first add the tools with `uv add --dev pytest ruff ty`. On the Rust side they came with `rustup`.
+
+`cargo check` is the one to make a habit. It finds nearly every compile error but skips building the program,
+so it is faster than `cargo build`. Write a few lines, check, fix, repeat.
+
+> **Key insight**: In Python you can skip `ty check` and the program still runs. In Rust you cannot: `cargo run` does the same checks first, and refuses to build if they fail.
+
+### Your First Compiler Error
+
+Let's break something on purpose. This is fine in Python, but not in Rust:
+
+```python
+# Python — any variable can change
+count = 0
+count += 1
+print(f"count: {count}")  # count: 1
+```
+
+```rust,compile_fail,E0384
+fn main() {
+    let count = 0;
+    count += 1;
+    println!("count: {count}");
+}
+```
+
+`cargo check` answers:
+
+```text
+error[E0384]: cannot assign twice to immutable variable `count`
+ --> src/main.rs:3:5
+  |
+2 |     let count = 0;
+  |         ----- first assignment to `count`
+3 |     count += 1;
+  |     ^^^^^^^^^^ cannot assign twice to immutable variable
+  |
+help: consider making this binding mutable
+  |
+2 |     let mut count = 0;
+  |         +++
+
+For more information about this error, try `rustc --explain E0384`.
+```
+
+Read it in this order:
+
+1. **The first line** says what is wrong. Variables in Rust cannot change unless you ask for it.
+2. **The `-->` line** says where: file, line, column.
+3. **The `^^^^` marks** point at the problem. The `----` marks point at the code that explains it.
+4. **The `help:` part** often contains the fix. Here the `+++` shows what to add: `mut`.
+5. **`rustc --explain E0384`** prints a longer explanation with examples, also offline.
+
+With several errors, start at the top. A Python traceback puts the important line last; Rust puts it first,
+and later errors are often caused by the first one.
+
+> **Key insight**: A compiler error is not a failed exam. It is a code review that arrives before the bug does.
+
+***
+
+## Cargo vs uv
 
 ### Project Configuration
 
@@ -138,14 +232,14 @@ graph LR
 [project]
 name = "myproject"
 version = "0.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.15"
 dependencies = [
-    "requests>=2.28",
+    "requests>=2.34",
     "pydantic>=2.0",
 ]
 
-[project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy"]
+[dependency-groups]
+dev = ["pytest", "ruff", "ty"]
 ```
 
 ```toml
@@ -153,154 +247,67 @@ dev = ["pytest", "ruff", "mypy"]
 [package]
 name = "myproject"
 version = "0.1.0"
-edition = "2021"          # Rust edition (like Python version)
+edition = "2024"          # Language edition (not the compiler version)
 
 [dependencies]
-reqwest = "0.12"          # HTTP client (like requests)
-serde = { version = "1.0", features = ["derive"] }  # Serialization (like pydantic)
+reqwest = "0.13"          # HTTP client (like requests)
+serde = { version = "1.0", features = ["derive"] }  # (De)serialization (pydantic's parsing, not its validators)
 
 [dev-dependencies]
-# Test dependencies — only compiled for `cargo test`
-# (No separate test config needed — `cargo test` is built in)
+# Test dependencies — not part of your finished program
+# (No pytest, ruff or ty here: `cargo test`, clippy and the compiler cover those)
 ```
+
+Two lines need a word:
+
+- **`edition`** picks a version of the language rules. Newer compilers still build older editions, so old projects keep working. The nearest match for `requires-python` is a separate, optional key: `rust-version = "1.101"`.
+- **`"1.0"`** means "1.0 or newer, but below 2.0". Cargo will not jump to a new major version by itself. For versions starting with 0, the second number counts as major: `"0.13"` stays below 0.14.
 
 ### Common Cargo Commands
 ```bash
-# Python equivalent                # Rust
-pip install requests               cargo add reqwest
-pip install -r requirements.txt    cargo build           # auto-installs deps
-pip install -e .                   cargo build            # always "editable"
-python -m pytest                   cargo test
-python -m mypy .                   # Built into compiler — always runs
-ruff check .                       cargo clippy
-ruff format .                      cargo fmt
-python main.py                     cargo run
+# Python                           # Rust
+uv add requests                    cargo add reqwest      # build warns until you use it
+uv add --dev pytest                cargo add --dev some_crate
+uv sync                            cargo build            # also fetches missing deps
+uv lock --upgrade                  cargo update           # newer versions, within the allowed range
+uv run ty check                    cargo check
+uv run ruff check                  cargo clippy
+uv run ruff format                 cargo fmt
+uv run pytest                      cargo test
+uv run myproject                   cargo run
 python -c "..."                    # No equivalent — use cargo run or tests
 
 # Rust-specific:
-cargo new myproject                # Create new project
-cargo build --release              # Optimized build (10-100x faster than debug)
-cargo doc --open                   # Generate and browse API docs
-cargo update                       # Update deps (like pip install --upgrade)
+cargo build --release              # Optimized: slower to compile, often many times faster to run
+cargo doc --open                   # Generate and browse docs for your code and its deps
 ```
+
+If you come from pip: `cargo add` also writes the dependency to `Cargo.toml`, so there is no `pip install`
+followed by "now remember to update `requirements.txt`". Poetry users will find that familiar.
 
 ***
 
+## Keywords You Will Meet First
 
-## Essential Rust Keywords for Python Developers
+You do not need to learn these now. Come back when one of them surprises you in the next three chapters.
 
-### Variable and Mutability Keywords
+| Rust | Python | What to know | Chapter |
+|------|--------|--------------|---------|
+| `let` | `x = 1` | Declares a variable; it cannot change | [3](ch03-built-in-types-and-variables.md) |
+| `let mut` | `x = 1` | Declares a variable that can change | [3](ch03-built-in-types-and-variables.md) |
+| `const` | `MAX_SIZE = 1024` | A real constant, not just a naming habit | [3](ch03-built-in-types-and-variables.md) |
+| `as` | `int(x)`, `float(x)` | Converts between number types (not the `as` of `import`) | [3](ch03-built-in-types-and-variables.md) |
+| `true` / `false` | `True` / `False` | Lowercase | [3](ch03-built-in-types-and-variables.md) |
+| `if` / `else` | `if` / `else` | `elif` is spelled `else if` | [5](ch05-control-flow.md) |
+| `match` | `match` | Must cover every case | [5](ch05-control-flow.md) |
+| `for` / `in` | `for` / `in` | Works much the same | [5](ch05-control-flow.md) |
+| `while` | `while` | Works the same | [5](ch05-control-flow.md) |
+| `loop` | `while True:` | Repeats until `break` | [5](ch05-control-flow.md) |
+| `break` / `continue` | `break` / `continue` | Work the same | [5](ch05-control-flow.md) |
+| `fn` | `def` | Declares a function | [5](ch05-control-flow.md) |
+| `return` | `return` | Mostly for leaving early | [5](ch05-control-flow.md) |
 
-```rust
-// let — declare a variable (like Python assignment, but immutable by default)
-let name = "Alice";          // Python: name = "Alice" (but mutable)
-// name = "Bob";             // ❌ Compile error! Immutable by default
-
-// mut — opt into mutability
-let mut count = 0;           // Python: count = 0 (always mutable in Python)
-count += 1;                  // ✅ Allowed because of `mut`
-
-// const — compile-time constant (like Python's convention of UPPER_CASE, but enforced)
-const MAX_SIZE: usize = 1024;   // Python: MAX_SIZE = 1024 (convention only)
-
-// static — global variable (use sparingly; Python has module-level globals)
-static VERSION: &str = "1.0";
-```
-
-### Ownership and Borrowing Keywords
-
-```rust
-// These have NO Python equivalents — they're Rust-specific concepts
-
-// & — borrow (read-only reference)
-fn print_name(name: &str) { }    // Python: def print_name(name: str) — but Python passes ref always
-
-// &mut — mutable borrow
-fn append(list: &mut Vec<i32>) { }  // Python: def append(lst: list) — always mutable in Python
-
-// move — transfer ownership (happens implicitly in Rust, never in Python)
-let s1 = String::from("hello");
-let s2 = s1;    // s1 is MOVED to s2 — s1 is no longer valid
-// println!("{}", s1);  // ❌ Compile error: value moved
-```
-
-### Type Definition Keywords
-
-```rust
-// struct — like a Python dataclass or NamedTuple
-struct Point {               // @dataclass
-    x: f64,                  // class Point:
-    y: f64,                  //     x: float
-}                            //     y: float
-
-// enum — like Python's enum but MUCH more powerful (carries data)
-enum Shape {                 // No direct Python equivalent
-    Circle(f64),             // Each variant can hold different data
-    Rectangle(f64, f64),
-}
-
-// impl — attach methods to a type (like defining methods in a class)
-impl Point {                 // class Point:
-    fn distance(&self) -> f64 {  //     def distance(self) -> float:
-        (self.x.powi(2) + self.y.powi(2)).sqrt()
-    }
-}
-
-// trait — like Python's ABC or Protocol (PEP 544)
-trait Drawable {             // class Drawable(Protocol):
-    fn draw(&self);          //     def draw(self) -> None: ...
-}
-
-// type — type alias (like Python's TypeAlias)
-type UserId = i64;           // UserId = int  (or TypeAlias)
-```
-
-### Control Flow Keywords
-
-```rust
-// match — exhaustive pattern matching (like Python 3.10+ match, but enforced)
-match value {
-    1 => println!("one"),
-    2 | 3 => println!("two or three"),
-    _ => println!("other"),          // _ = wildcard (like Python's case _:)
-}
-
-// if let — destructure + conditional (Pythonic: if (m := regex.match(s)):)
-if let Some(x) = optional_value {
-    println!("{}", x);
-}
-
-// loop — infinite loop (like while True:)
-loop {
-    break;  // Must break to exit
-}
-
-// for — iteration (like Python's for, but needs .iter() more often)
-for item in collection.iter() {      // for item in collection:
-    println!("{}", item);
-}
-
-// while let — loop with destructuring
-while let Some(item) = stack.pop() {
-    process(item);
-}
-```
-
-### Visibility Keywords
-
-```rust
-// pub — public (Python has no real private; uses _ convention)
-pub fn greet() { }           // def greet():  — everything is "public" in Python
-
-// pub(crate) — visible within the crate only
-pub(crate) fn internal() { } // def _internal():  — single underscore convention
-
-// (no keyword) — private to the module
-fn private_helper() { }      // def __private():  — double underscore name mangling
-
-// In Python, "private" is a gentleman's agreement.
-// In Rust, private is enforced by the compiler.
-```
+Others, such as `struct`, `enum`, `trait` and `move`, are explained in the chapters that need them.
 
 ---
 
@@ -310,10 +317,16 @@ fn private_helper() { }      // def __private():  — double underscore name man
 <summary><strong>🏋️ Exercise: First Rust Program</strong> (click to expand)</summary>
 
 **Challenge**: Create a new Rust project and write a program that:
-1. Declares a variable `name` with your name (type `&str`)
+1. Declares a variable `name` with your name
 2. Declares a mutable variable `count` starting at 0
-3. Uses a `for` loop from 1..=5 to increment `count` and print `"Hello, {name}! (count: {count})"`
-4. After the loop, print whether count is even or odd using a `match` expression
+3. Uses a `for` loop over `1..=5` (Python's `range(1, 6)`) to increment `count` and print `"Hello, {name}! (count: {count})"`
+4. After the loop, prints whether `count` is even or odd using `match`
+
+Run `cargo check` after each step. When it works, break it:
+
+5. Delete the last case of your `match` and run `cargo check`. What does the compiler want, and why?
+
+**Hint**: `match` looks like Python's, with `=>` instead of `:` and no `case`. The catch-all is `_`, as in Python.
 
 <details>
 <summary>🔑 Solution</summary>
@@ -326,7 +339,7 @@ cargo new hello_rust && cd hello_rust
 // src/main.rs
 fn main() {
     let name = "Pythonista";
-    let mut count = 0u32;
+    let mut count = 0;
 
     for _ in 1..=5 {
         count += 1;
@@ -341,15 +354,26 @@ fn main() {
 }
 ```
 
+Without the `_` line, step 5 gives this error (shortened):
+
+```text
+error[E0004]: non-exhaustive patterns: `i32::MIN..=-1_i32` and `1_i32..=i32::MAX` not covered
+  --> src/main.rs:10:24
+   |
+10 |     let parity = match count % 2 {
+   |                        ^^^^^^^^^ patterns `i32::MIN..=-1_i32` and `1_i32..=i32::MAX` not covered
+```
+
+A `match` must cover every value the type can hold. You know that `count % 2` is never 7, but the compiler
+only looks at the type, and that is a whole number. The `_` case covers the rest.
+
 **Key takeaways**:
 - `let` is immutable by default (you need `mut` to change `count`)
-- `1..=5` is inclusive range (Python's `range(1, 6)`)
-- `match` is an expression that returns a value
-- No `self`, no `if __name__ == "__main__"` — just `fn main()`
+- `1..=5` includes the 5; `1..5` would stop at 4, like Python's `range(1, 5)`
+- `match` returns a value, so you can assign it to a variable
+- No `if __name__ == "__main__"` — just `fn main()`
 
 </details>
 </details>
 
 ***
-
-
