@@ -5,7 +5,7 @@
 >
 > **Difficulty:** 🟡 Intermediate
 
-Python 3.10 introduced `match` statements and type unions. Rust's enums go further —
+Python 3.10 introduced `match` statements and the `Circle | Rectangle` way to write a union. Rust's enums go further —
 each variant can carry different data, and the compiler ensures you handle every case.
 
 ### Union Types vs Data-Carrying Enums
@@ -445,45 +445,43 @@ fn get_user_name(id: i64) -> Option<String> {
 ## Exercises
 
 <details>
-<summary><strong>🏋️ Exercise: Shape Area Calculator</strong> (click to expand)</summary>
+<summary><strong>🏋️ Exercise: Ways to Pay</strong> (click to expand)</summary>
 
-**Challenge**: Define an enum `Shape` with variants `Circle(f64)` (radius), `Rectangle(f64, f64)` (width, height), and `Triangle(f64, f64)` (base, height). Implement a method `fn area(&self) -> f64` using `match`. Create one of each and print the area.
+**Challenge**: Define an enum `Payment` with variants `Cash`, `Card { last4: String }` and `Voucher(u32)`. Write a method `fn describe(&self) -> String` using `match`, so that a loop over one of each prints `cash`, `card ending in 4242` and `voucher worth 25 euros`.
 
 <details>
 <summary>🔑 Solution</summary>
 
 ```rust
-use std::f64::consts::PI;
-
-enum Shape {
-    Circle(f64),
-    Rectangle(f64, f64),
-    Triangle(f64, f64),
+enum Payment {
+    Cash,
+    Card { last4: String },
+    Voucher(u32),
 }
 
-impl Shape {
-    fn area(&self) -> f64 {
+impl Payment {
+    fn describe(&self) -> String {
         match self {
-            Shape::Circle(r) => PI * r * r,
-            Shape::Rectangle(w, h) => w * h,
-            Shape::Triangle(b, h) => 0.5 * b * h,
+            Payment::Cash => "cash".to_string(),
+            Payment::Card { last4 } => format!("card ending in {last4}"),
+            Payment::Voucher(euros) => format!("voucher worth {euros} euros"),
         }
     }
 }
 
 fn main() {
-    let shapes = [
-        Shape::Circle(5.0),
-        Shape::Rectangle(4.0, 6.0),
-        Shape::Triangle(3.0, 8.0),
+    let payments = [
+        Payment::Cash,
+        Payment::Card { last4: "4242".to_string() },
+        Payment::Voucher(25),
     ];
-    for shape in &shapes {
-        println!("Area: {:.2}", shape.area());
+    for payment in &payments {
+        println!("{}", payment.describe());
     }
 }
 ```
 
-**Key takeaway**: Rust enums replace Python's `Circle | Rectangle | Triangle` + `isinstance()` checks. The compiler ensures you handle every variant — adding a new shape without updating `area()` is a compile error.
+**Key takeaway**: One enum replaces three Python classes and the `isinstance()` checks. Add a variant without updating `describe()`, and it does not compile.
 
 </details>
 </details>

@@ -3,7 +3,7 @@
 > **What you'll learn:** Rust tuples vs Python tuples, arrays and slices, `Vec<T>` vs `list`,
 > `HashMap<K, V>` vs `dict` (and why its order is random), `HashSet<T>` vs `set`, and what moves when you put a value into a collection.
 >
-> **Difficulty:** 🟢 Beginner
+> **Difficulty:** 🟡 Intermediate
 
 Every Python collection you use daily has a Rust partner. Two things change: a
 collection **owns** what you put in it and, tuples aside, holds only **one** element type.
@@ -197,19 +197,8 @@ match langs.get(5) {
 ```
 
 Why `Option<&T>` and not `Option<T>`? The `Vec` owns its items, so `get` only lends you one.
-Handing out the item itself would leave a hole in the `Vec`. For the same reason, you cannot move a
-`String` out with plain indexing:
-
-```rust
-let mut langs = vec![String::from("Python"), String::from("Rust")];
-// let first = langs[0];        // ❌ E0507: cannot move out of index of `Vec<String>`
-let look = &langs[0];           // ✅ Borrow it
-let copy = langs[0].clone();    // ✅ Make your own copy
-# assert_eq!(look, &copy);
-let taken = langs.remove(0);    // ✅ Really take it out: langs is now ["Rust"]
-# assert_eq!(taken, copy);
-# assert_eq!(langs, ["Rust"]);
-```
+For the same reason `let first = langs[0];` fails for a `String` (E0507, [Ch. 6](ch06-ownership-and-borrowing.md)):
+borrow with `&langs[0]`, copy with `langs[0].clone()`, or take it out with `langs.remove(0)`.
 
 Simple `Copy` types such as `i32` don't have this problem: `let n = nums[0];` just copies the number.
 

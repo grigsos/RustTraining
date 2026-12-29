@@ -75,22 +75,25 @@ systems language with compile-time memory safety.
 - [The Errors You Will Meet](ch06-ownership-and-borrowing.md#the-errors-you-will-meet)
 - [What Should My Function Take?](ch06-ownership-and-borrowing.md#what-should-my-function-take)
 
-#### 7. Structs and Methods 🟢
+#### 7. Structs and Methods 🟡
 - [Structs vs Classes](ch07-structs-and-methods.md#structs-vs-classes)
+- [Methods: self vs &self vs &mut self](ch07-structs-and-methods.md#methods-self-vs-self-vs-mut-self)
 
 #### 8. Enums and Pattern Matching 🟡
 - [Algebraic Data Types vs Union Types](ch08-enums-and-pattern-matching.md#algebraic-data-types-vs-union-types)
 - [Exhaustive Pattern Matching](ch08-enums-and-pattern-matching.md#exhaustive-pattern-matching)
 - [Option for None Safety](ch08-enums-and-pattern-matching.md#option-for-none-safety)
 
-#### 9. Data Structures and Collections 🟢
+#### 9. Data Structures and Collections 🟡
 - [Tuples, Arrays, Slices](ch09-data-structures-and-collections.md#tuples-and-destructuring)
 - [Vec vs list, HashMap vs dict](ch09-data-structures-and-collections.md#vec-vs-list)
 
 #### 10. Error Handling 🟡
 - [Exceptions vs Result](ch10-error-handling.md#exceptions-vs-result)
 - [The ? Operator](ch10-error-handling.md#the--operator)
+- [When to Panic](ch10-error-handling.md#when-to-panic)
 - [Custom Error Types with thiserror](ch10-error-handling.md#custom-error-types-with-thiserror)
+- [anyhow for Applications](ch10-error-handling.md#anyhow-for-applications)
 
 #### 11. Crates and Modules 🟢
 - [Rust Modules vs Python Packages](ch11-crates-and-modules.md#rust-modules-vs-python-packages)

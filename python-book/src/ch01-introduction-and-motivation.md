@@ -101,7 +101,7 @@ impl Node {
         }
     }
 
-    fn add_child(&mut self, child: Node) {  // `&mut self` = may change self, see Ch. 6
+    fn add_child(&mut self, child: Node) {  // `&mut self` = may change self, see Ch. 7
         self.children.push(child);  // Ownership transfers here
     }
 }
@@ -215,19 +215,16 @@ print(user["name"])          # 💥 TypeError: 'NoneType' object is not subscrip
 
 ```rust
 // Rust — a missing value must be handled before you can use it
-use std::collections::HashMap;
-
-#[derive(Clone)]  // Lets us copy a User out of the map
 struct User {
     name: String,
 }
 
 fn find_user(user_id: i64) -> Option<User> {
-    let users = HashMap::from([
-        (1, User { name: "Alice".to_string() }),
-        (2, User { name: "Bob".to_string() }),
-    ]);
-    users.get(&user_id).cloned()
+    match user_id {
+        1 => Some(User { name: "Alice".to_string() }),
+        2 => Some(User { name: "Bob".to_string() }),
+        _ => None,
+    }
 }
 
 fn main() {
@@ -255,9 +252,9 @@ fn main() {
 ### 3. The GIL: Python's Concurrency Ceiling
 
 Python's Global Interpreter Lock means threads don't run Python code in parallel.
-Threads still help with I/O-bound work, but CPU-bound work requires `multiprocessing`
-(with its serialization overhead) or C extensions. To be precise: the default build of Python
-still has a GIL; a separate free-threaded build removes it (see the optional Ch. 24).
+Threads still help with I/O-bound work, but CPU-bound work needs separate processes or interpreters
+(which mostly copy data between them) or C extensions. To be precise: the default build of Python
+still has a GIL; a separate [free-threaded build](https://docs.python.org/3/howto/free-threading-python.html) removes it.
 
 ```python
 # Python — threads DON'T speed up CPU work because of the GIL (default build)
@@ -392,7 +389,8 @@ You may already use Rust every day: the Python tools [uv](https://github.com/ast
 Three teams that wrote about their move to Rust:
 
 - **Pydantic V2**: V1 was Python code compiled with Cython. V2 moved validation into a Rust core, connected
-  to Python with PyO3. The team measured it as
+  to Python with PyO3. While V2 was still
+  being built (July 2022), the team measured it as
   [between 4x and 50x faster than V1.9.1](https://pydantic.dev/docs/validation/2.0/blog/pydantic-v2/),
   and about 17x for a model with common fields.
 - **Dropbox**: The desktop sync engine was rewritten in Rust. The team calls Rust
@@ -462,7 +460,7 @@ graph LR
 | Typing | Dynamic (`duck typing`) | Static (compile-time) | Errors caught before runtime |
 | Memory | Garbage collected (ref counting + cycle GC) | Ownership system | Zero-cost, deterministic cleanup |
 | None/null | `None` anywhere | `Option<T>` | Compile-time None safety |
-| Error handling | `raise`/`try`/`except` | `Result<T, E>` | Explicit, no hidden control flow |
+| Error handling | `raise`/`try`/`except` | `Result<T, E>` | Expected failures are visible in the return type |
 | Mutability | Mutable by default (lists, dicts, objects) | Immutable by default | Opt-in to mutation |
 | Speed | Interpreted | Compiled (C/C++ speed) | Biggest gap in CPU-bound code |
 | Concurrency | GIL limits threads (default build) | No GIL, `Send`/`Sync` traits | Parallel threads, data races rejected at compile time |

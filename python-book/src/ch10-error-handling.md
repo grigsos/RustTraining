@@ -300,7 +300,7 @@ match scores.first() {                  // Option, like scores.get(0)
 
 ## Custom Error Types with thiserror
 
-Our `AppError` still has two problems: every `?` needs a `map_err`, and the enum has no
+Our `AppError` still has two problems: each library error needs its own `map_err`, and the enum has no
 human-readable messages. The `thiserror` crate writes both for you.
 
 ```python
@@ -394,22 +394,8 @@ if let Err(e) = find_user(&[], 42) {
 
 > **What `#[from]` does**: it writes the conversion from the library's error to your variant, and `?` calls that conversion whenever the two error types differ.
 
-```mermaid
-graph TD
-    AE["AppError (enum)"] --> NF["NotFound<br/>{ entity, id }"]
-    AE --> VE["Validation<br/>{ field, message }"]
-    AE --> IO["Io(std::io::Error)<br/>#[from]"]
-    AE --> JSON["Json(serde_json::Error)<br/>#[from]"]
-    IO2["std::io::Error"] -->|"auto-convert via From"| IO
-    JSON2["serde_json::Error"] -->|"auto-convert via From"| JSON
-    style AE fill:#d4edda,stroke:#28a745
-    style NF fill:#fff3cd
-    style VE fill:#fff3cd
-    style IO fill:#fff3cd
-    style JSON fill:#fff3cd
-    style IO2 fill:#f8d7da
-    style JSON2 fill:#f8d7da
-```
+The original error is still inside, but `{e}` prints only your own message. The next section shows how
+`anyhow` prints the causes too.
 
 > 📌 **See also**: [Ch. 13 — From and Into Traits](ch13-from-and-into-traits.md) shows how to write such a conversion yourself.
 
@@ -517,7 +503,7 @@ They work well together: `?` turns an `AppError` from step 3 into an `anyhow::Er
 | Exception propagates silently | `?` propagates visibly | Always in return type |
 | `isinstance(e, ValidationError)` | `matches!(e, AppError::Validation { .. })` | Type checking |
 
-> 📌 **See also**: Ch. 21 covers translating `try`/`except` patterns to Rust in a real codebase.
+> 📌 **See also**: [Ch. 13 — Conversion Chains and Error Handling](ch13-from-and-into-traits.md#conversion-chains-and-error-handling) translates a Python `try`/`except` chain step by step.
 
 ---
 
