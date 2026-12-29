@@ -248,7 +248,7 @@ def main() -> None:
     Handler.python = find_python()
     Handler.crates = Crates()
     url = f"http://127.0.0.1:{args.port}/"
-    print(f"The book is at {url}\nStop with Ctrl+C.")
+    print(f"The book is at {url}\nStop with Ctrl+C.", flush=True)
     if not args.no_open:
         webbrowser.open(url)
     try:
