@@ -20,3 +20,20 @@ code[contenteditable]:not([contenteditable="false"]) { outline: 1px dashed var(-
     .play-bar, .play-tabs { display: none; }
     .play-pair > div { display: block !important; }
 }
+/* The exercise pages */
+.play-link { font-size: .8em; padding: 0 .8em; white-space: nowrap; }
+.play-exercise { margin: 1em 0; }
+.play-editor { border: 1px solid var(--quote-border); border-radius: 4px; margin-bottom: 1em; }
+.play-area { width: 100%; font-family: var(--mono-font, monospace); font-size: 14px; margin-bottom: 1em; }
+.play-exercise .play-bar { align-items: center; }
+.play-btn:disabled { opacity: .5; cursor: default; }
+.play-status { opacity: .7; padding: 0 .4em; }
+.play-title { margin: 0 0 .4em; font-weight: bold; }
+.play-output pre { margin: .4em 0; white-space: pre; overflow-x: auto; }
+.play-output summary, .play-hint summary { cursor: pointer; }
+.play-tests { list-style: none; padding: 0; margin: 0; }
+.play-nudge, .play-hint:not([hidden]) {
+    margin: 0 0 .8em; padding: .6em .8em; background: var(--quote-bg); border-left: 4px solid #d4a72c;
+}
+.play-hint[hidden], .play-tick[hidden] { display: none; }
+.play-solution { margin-bottom: 1.5em; }

@@ -123,5 +123,8 @@
     });
     const ready = new Map(codes.map(c => [c, equip(c)]));
     pairs.forEach(([p, r]) => pair(ready.get(p), ready.get(r)));
+    const practise = el('a', 'play-link', '🏋 Exercises');
+    practise.href = '/exercises/index.html';
+    document.querySelector('.right-buttons')?.prepend(practise);
     document.documentElement.classList.add('play-on');
 })();

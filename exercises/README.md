@@ -13,6 +13,16 @@ cargo test --workspace --no-run --offline   # proves it builds offline
 
 Then open this `exercises` folder once in your editor, so rust-analyzer can index it.
 
+## The easy way: in your browser
+
+```bash
+uv run tools/play.py         # from the repository's main folder
+```
+
+Click **🏋 Exercises** at the top of the book. You write your code in the page, **Check** runs the tests, and
+**💡 Hint** opens one hint at a time, starting with one that fits your mistake. Your code is saved in the same
+files as below, so you can switch between the page, your editor and `./ex`.
+
 ## How it works
 
 1. Pick a topic below and read `topics/<topic>/README.md`: a mini-lesson, then hints.

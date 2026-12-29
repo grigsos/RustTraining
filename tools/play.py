@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Opens the book with working Run buttons. Python runs with uv, Rust with your own compiler.
+"""Opens the book with working Run buttons, and the exercises with Check and Hint. Python runs with uv, Rust with your own compiler.
 
     uv run tools/play.py            build the book if needed, serve it, open the browser
     uv run tools/play.py --no-open  the same without opening the browser
@@ -13,7 +13,7 @@ The time shown is the example's own: it starts when your code starts, not when y
 Compiling, starting Python and the scan macOS does on every new program are left out.
 
 This program runs code, so it is careful about who may ask:
-it listens on this computer only, and /run needs a secret that only the served pages contain.
+it listens on this computer only, and /run and /exercise need a secret that only the served pages contain.
 """
 
 import argparse
@@ -34,8 +34,12 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
 
+import build_exercises
+import mistakes
+
 REPO = Path(__file__).resolve().parent.parent
 BOOK = REPO / "site" / "python-book-2026"
+EXERCISES = REPO / "exercises"
 ASSETS = REPO / "tools" / "play"
 SECONDS = 20
 MAX_OUTPUT = 200_000
@@ -109,7 +113,7 @@ class Result(NamedTuple):
     seconds: float
 
 
-def limited(command: list[str], folder: str, limit: float) -> Result:
+def limited(command: list[str], folder: str, limit: float, cwd: Path | None = None, most: int = MAX_OUTPUT) -> Result:
     """Runs a command; stops it (and everything it started) after a time or output limit."""
     log, started = Path(folder) / ".output", Path(folder) / ".started"
     started.unlink(missing_ok=True)
@@ -119,7 +123,7 @@ def limited(command: list[str], folder: str, limit: float) -> Result:
     with log.open("wb") as out:
         begin = time.clock_gettime(time.CLOCK_MONOTONIC)
         process = subprocess.Popen(
-            command, cwd=folder, env=env, start_new_session=True,
+            command, cwd=cwd or folder, env=env, start_new_session=True,
             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
         )
 
@@ -134,7 +138,7 @@ def limited(command: list[str], folder: str, limit: float) -> Result:
             while not finished.wait(0.05):
                 if time.monotonic() > give_up:
                     stopped.append(f"\n[stopped after {limit:.0f} seconds]")
-                elif log.stat().st_size > MAX_OUTPUT:
+                elif log.stat().st_size > most:
                     stopped.append("\n[stopped: too much output]")
                 if stopped:
                     return kill_all()
@@ -150,7 +154,7 @@ def limited(command: list[str], folder: str, limit: float) -> Result:
         begin = float(started.read_text())
     except (OSError, ValueError):
         pass
-    text = log.read_bytes()[:MAX_OUTPUT].decode(errors="replace")
+    text = log.read_bytes()[:most].decode(errors="replace")
     return Result(process.returncode == 0 and not stopped, text + "".join(stopped), end - begin)
 
 
@@ -180,6 +184,59 @@ def run_rust(code: str, folder: str, crates: Crates, fast: bool) -> dict[str, ob
     return {"ok": ran.ok, "out": ran.out, "ran": ran.seconds, "built": built.seconds}
 
 
+one_check = threading.Lock()  # cargo works on one check at a time
+one_file = threading.Lock()  # short, so that saving never waits for a check
+
+
+def exercise(ask: dict[str, object], folder: str) -> dict[str, object]:
+    """Opens, saves or checks one exercise. The file on disk is the only copy, so ./ex and an editor see the same code."""
+    topic, name = str(ask["topic"]), str(ask["exercise"])
+    if topic not in build_exercises.ORDER or not re.fullmatch(r"ex\d\d", name):
+        raise ValueError(topic)
+    home = EXERCISES / "topics" / topic
+    file = home / "src" / f"{name}.rs"
+    if ask["do"] == "answer":
+        return {"code": without_header((home / "solutions" / f"{name}.rs").read_text())}
+    with one_file:
+        disk = file.read_text()
+        header = disk[: len(disk) - len(without_header(disk))]
+        if ask["do"] == "open":
+            return {"code": disk[len(header):], "first": header.count("\n") + 1}
+        code = str(ask["code"])
+        if disk[len(header):] not in (code, ask["before"]):
+            return {"changed": disk[len(header):]}  # edited elsewhere: the page asks which one to keep
+        if disk != header + code:
+            draft = file.with_suffix(".rs.new")
+            draft.write_text(header + code)
+            draft.replace(file)
+        if ask["do"] == "save":
+            return {}
+    with one_check:
+        return check(topic, name, header + code, folder)
+
+
+def without_header(source: str) -> str:
+    """The code below the `//!` comment, which the page already shows as text."""
+    return re.sub(r"\A(//!.*\n)+\n*", "", source)
+
+
+def check(topic: str, name: str, source: str, folder: str) -> dict[str, object]:
+    command = ["cargo", "test", "--offline", "-p", topic, "--features", f"solutions,mine-{name}", "--test", name]
+    built = limited([*command, "--no-run", "--message-format=json"], folder, 120, cwd=EXERCISES, most=5_000_000)
+    if not built.ok:
+        errors = mistakes.compiler_errors(built.out, name)
+        own = list(mistakes.functions(source))
+        where = next((int(str(e["line"])) for e in errors if e["line"]), 0)
+        before = mistakes.functions("\n".join(source.splitlines()[:where]))
+        uses = [n for n in own if n in before][-1:]
+        return {"state": "compile", "errors": errors, "uses": uses, "out": "" if errors else built.out[-3000:]}
+    ran = limited(command, folder, 10, cwd=EXERCISES)
+    results = mistakes.test_results(ran.out, (EXERCISES / "topics" / topic / "tests" / f"{name}.rs").read_text(), source)
+    if ran.ok:
+        return {"state": "done", "tests": results}
+    return {"state": "tests", "tests": results, "nudge": mistakes.explain_tests(results), "out": "" if results else ran.out[-3000:]}
+
+
 class Handler(SimpleHTTPRequestHandler):
     crates: Crates
     python: str
@@ -190,10 +247,19 @@ class Handler(SimpleHTTPRequestHandler):
         # The Host check stops other sites that point their name at this computer.
         return self.headers.get("Host", "") in self.own_hosts
 
+    def translate_path(self, path: str) -> str:
+        if path.startswith("/exercises/"):
+            original, self.directory = self.directory, str(build_exercises.OUT)
+            try:
+                return super().translate_path(path.removeprefix("/exercises"))
+            finally:
+                self.directory = original
+        return super().translate_path(path)
+
     def do_GET(self) -> None:
         if not self._is_own():
             return self.send_error(403)
-        if self.path.split("?")[0] in ("/play.js", "/play.css"):
+        if self.path.split("?")[0] in ("/play.js", "/play.css", "/exercises.js"):
             name = self.path.split("?")[0].lstrip("/")
             kind = "text/javascript" if name.endswith(".js") else "text/css"
             return self._send((ASSETS / name).read_bytes(), kind)
@@ -201,9 +267,11 @@ class Handler(SimpleHTTPRequestHandler):
         if file.is_dir():
             file /= "index.html"
         if file.suffix == ".html" and file.is_file():
+            script = "exercises" if self.path.startswith("/exercises/") else "play"
             extra = (
                 f'<meta name="play-token" content="{TOKEN}">'
-                '<link rel="stylesheet" href="/play.css"><script defer src="/play.js"></script></head>'
+                '<link rel="stylesheet" href="/play.css">'
+                f'<script defer src="/{script}.js"></script></head>'
             )
             page = file.read_text(encoding="utf-8").replace("</head>", extra, 1)
             return self._send(page.encode(), "text/html; charset=utf-8")
@@ -213,7 +281,7 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin", "").removeprefix("http://")
         token = self.headers.get("X-Play-Token", "")
         if (
-            self.path != "/run"
+            self.path not in ("/run", "/exercise")
             or not self._is_own()
             or origin not in self.own_hosts
             or not hmac.compare_digest(token.encode(), TOKEN.encode())
@@ -224,6 +292,9 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < size <= MAX_CODE:
                 return self.send_error(413)
             ask = json.loads(self.rfile.read(size))
+            if self.path == "/exercise":
+                with tempfile.TemporaryDirectory(prefix="book-", ignore_cleanup_errors=True) as folder:
+                    return self._send(json.dumps(exercise(ask, folder)).encode(), "application/json")
             language, code = ask["language"], str(ask["code"])
         except (ValueError, KeyError, TypeError):
             return self.send_error(400)
@@ -256,6 +327,8 @@ def main() -> None:
     if not (BOOK / "index.html").exists():
         subprocess.run([str(REPO / "tools" / "build_offline.sh")], check=True)
 
+    if build_exercises.main():
+        print("Note: the exercise pages could not be built. ./ex in the exercises folder still works.")
     Handler.own_hosts = {f"127.0.0.1:{args.port}", f"localhost:{args.port}"}
     try:
         server = ThreadingHTTPServer(
@@ -266,7 +339,7 @@ def main() -> None:
     Handler.python = find_python()
     Handler.crates = Crates()
     url = f"http://127.0.0.1:{args.port}/"
-    print(f"The book is at {url}\nStop with Ctrl+C.", flush=True)
+    print(f"The book is at {url}\nThe exercises are at {url}exercises/index.html\nStop with Ctrl+C.", flush=True)
     if not args.no_open:
         webbrowser.open(url)
     try:
