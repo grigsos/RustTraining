@@ -436,7 +436,7 @@ println!("{}", students[0].name);     // Alice
 ```python
 # Python — __add__
 class Vec2:
-    def __init__(self, x, y):
+    def __init__(self, x: float, y: float) -> None:
         self.x, self.y = x, y
 
     def __add__(self, other):         # Not annotated: anything gets in

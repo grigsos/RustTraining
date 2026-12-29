@@ -309,13 +309,13 @@ class AppError(Exception):
     pass
 
 class NotFoundError(AppError):
-    def __init__(self, entity: str, id: int):
+    def __init__(self, entity: str, id: int) -> None:
         self.entity = entity
         self.id = id
         super().__init__(f"{entity} with id {id} not found")
 
 class ValidationError(AppError):
-    def __init__(self, field: str, message: str):
+    def __init__(self, field: str, message: str) -> None:
         self.field = field
         super().__init__(f"validation error on {field}: {message}")
 

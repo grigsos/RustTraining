@@ -45,7 +45,7 @@ You give a thread a function to run, and you wait for it with `join`. In Rust, `
 from concurrent.futures import ThreadPoolExecutor
 
 
-def total(start, end):
+def total(start: int, end: int) -> int:
     return sum(range(start, end))
 
 with ThreadPoolExecutor() as pool:
@@ -167,7 +167,7 @@ import threading
 seen = []
 lock = threading.Lock()
 
-def add(item):
+def add(item: int) -> None:
     with lock:                # nothing complains if you forget this line
         if item not in seen:
             seen.append(item)
@@ -353,7 +353,7 @@ from queue import Queue
 
 queue = Queue()
 
-def worker(n):
+def worker(n: int) -> None:
     queue.put(n * n)
 
 for n in range(1, 4):
@@ -402,7 +402,7 @@ In Rust you add a crate, with `cargo add rayon`, and change one word.
 from multiprocessing import Pool
 
 
-def is_prime(n):
+def is_prime(n: int) -> bool:
     return n > 1 and all(n % d for d in range(2, int(n**0.5) + 1))
 
 if __name__ == "__main__":           # needed: each worker imports this file

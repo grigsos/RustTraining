@@ -257,15 +257,18 @@ let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();  // collect() bu
 ### Function Signatures
 ```python
 # Python — types are optional hints, not enforced at runtime
+from collections.abc import Callable
+
+
 def greet(name: str, greeting: str = "Hello") -> str:
     return f"{greeting}, {name}!"
 
 # *args (and **kwargs)
-def sum_all(*numbers):
+def sum_all(*numbers: int) -> int:
     return sum(numbers)
 
 # First-class functions
-def apply(f, x):
+def apply(f: Callable[[int], int], x: int) -> int:
     return f(x)
 
 result = apply(lambda x: x * 2, 5)  # 10
@@ -308,7 +311,7 @@ let result = apply(|x| x * 2, 5);  // 10
 ### Return Values
 ```python
 # Python — return is explicit, None is implicit
-def divide(a, b):
+def divide(a: float, b: float) -> float | None:
     if b == 0:
         return None  # Or raise an exception
     return a / b
@@ -329,7 +332,7 @@ fn divide(a: f64, b: f64) -> Option<f64> {
 ### Multiple Return Values
 ```python
 # Python — return a tuple
-def min_max(numbers):
+def min_max(numbers: list[int]) -> tuple[int, int]:
     return min(numbers), max(numbers)
 
 lo, hi = min_max([3, 1, 4, 1, 5])

@@ -13,7 +13,7 @@ in one file first, and spread the code over several files after that.
 ```python
 # Python — "we're all adults here"
 class User:
-    def __init__(self):
+    def __init__(self) -> None:
         self.name = "Alice"       # Public (by convention)
         self._age = 30            # "Private" (convention: single underscore)
         self.__secret = "shhh"    # Name-mangled (not truly private)

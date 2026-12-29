@@ -21,7 +21,7 @@ lst = list("abc")       # str → list
 
 # Custom conversion via __init__ or class methods
 class Celsius:
-    def __init__(self, temp: float):
+    def __init__(self, temp: float) -> None:
         self.temp = temp
 
     @classmethod
@@ -113,7 +113,7 @@ Not all conversions can succeed. Python raises exceptions; Rust uses `TryFrom`, 
 ```python
 # Python — fallible conversions raise exceptions
 class Port:
-    def __init__(self, value: int):
+    def __init__(self, value: int) -> None:
         if not (1 <= value <= 65535):
             raise ValueError(f"invalid port: {value}")
         self.value = value

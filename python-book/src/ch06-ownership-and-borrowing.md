@@ -71,7 +71,7 @@ Passing a value to a function works like assignment: Python shares it, Rust move
 
 ```python
 # Python — the function gets a reference to the same list
-def process(data):
+def process(data: list[int]) -> None:
     data.append(42)
     # Original list is modified!
 
@@ -179,7 +179,7 @@ borrows text that something else owns.
 
 ```python
 # Python — nothing in the signature says "I only read this"
-def average(scores):
+def average(scores: list[int]) -> float:
     return sum(scores) / len(scores)
 
 scores = [90, 72, 84]
@@ -206,7 +206,7 @@ println!("{scores:?}");            // ✅ [90, 72, 84] — still ours
 
 ```python
 # Python — the function quietly reorders the caller's list
-def ranked(scores):
+def ranked(scores: list[int]) -> list[int]:
     scores.sort(reverse=True)
     return scores
 
@@ -237,7 +237,7 @@ so a reader of the call can see that the list may change.
 
 ```python
 # Python — the call looks the same whether or not the list changes
-def add_bonus(scores):
+def add_bonus(scores: list[int]) -> None:
     for i in range(len(scores)):
         scores[i] += 5
     scores.append(100)

@@ -69,12 +69,12 @@ collector: memory is freed at a point you can see in the code.
 ```python
 # Python — circular reference that ref counting alone can't free
 class Node:
-    def __init__(self, value):
+    def __init__(self, value: str) -> None:
         self.value = value
-        self.parent = None
-        self.children = []
+        self.parent: Node | None = None
+        self.children: list[Node] = []
 
-    def add_child(self, child):
+    def add_child(self, child: Node) -> None:
         self.children.append(child)
         child.parent = self  # Circular reference!
 

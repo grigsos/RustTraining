@@ -90,7 +90,7 @@ class Status(Enum):
 
 # 3. Tagged unions (class + type field)
 class Message:
-    def __init__(self, kind, **data):
+    def __init__(self, kind: str, **data: object) -> None:
         self.kind = kind
         self.data = data
 # Message(kind="text", content="hello")
@@ -168,13 +168,13 @@ Enums can have methods as well: write an `impl Message { ... }` block, just as f
 ### Open-Ended Values
 ```python
 # Python — the wildcard case is optional
-def describe(value):
+def describe(value: int) -> str:
     match value:
         case 0:
             return "zero"
         case 1:
             return "one"
-        # If you forget the default, Python returns None silently.
+        # Forgot the default? Python returns None silently. Only a type checker like ty warns you.
 
 describe(42)  # Returns None — a silent bug
 ```

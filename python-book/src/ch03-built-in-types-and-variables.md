@@ -71,13 +71,13 @@ Shadowing is not `mut`: without `let` you change the existing variable, and its 
 ```python
 # Python version
 class Counter:
-    def __init__(self):
+    def __init__(self) -> None:
         self.value = 0
     
-    def increment(self):
+    def increment(self) -> None:
         self.value += 1
     
-    def get_value(self):
+    def get_value(self) -> int:
         return self.value
 
 c = Counter()

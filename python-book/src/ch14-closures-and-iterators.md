@@ -9,12 +9,14 @@
 ### Python Closures and Lambdas
 ```python
 # Python — lambdas are one-expression anonymous functions
+from collections.abc import Callable
+
 double = lambda x: x * 2
 result = double(5)  # 10
 
 # Full closures capture variables from the enclosing scope:
-def make_adder(n):
-    def adder(x):
+def make_adder(n: int) -> Callable[[int], int]:
+    def adder(x: int) -> int:
         return x + n  # Captures `n` from outer scope
 
     return adder
@@ -77,10 +79,10 @@ variable, it takes `&mut`. If it gives the value away, it takes ownership.
 
 ```python
 # Python — reading is free, changing needs `nonlocal`
-def demo():
+def demo() -> None:
     count = 0
 
-    def increment():
+    def increment() -> None:
         nonlocal count
         count += 1
 
@@ -264,7 +266,7 @@ keeps what is inside each `Some`, and drops every `None`:
 
 ```python
 # Python — the walrus does both jobs
-def parse(s):
+def parse(s: str) -> int | None:
     try:
         return int(s)
     except ValueError:
@@ -331,7 +333,7 @@ generator expression: it does nothing until something asks for items.
 
 ```python
 # Python — a generator expression runs on demand
-def square(x):
+def square(x: int) -> int:
     print(f"squaring {x}")
     return x * x
 
@@ -372,10 +374,11 @@ Stable Rust has no `yield` yet (the word `gen` is reserved for it). For a small 
 
 ```python
 # Python — generators with yield
+from collections.abc import Iterator
 from itertools import islice
 
 
-def fibonacci():
+def fibonacci() -> Iterator[int]:
     a, b = 0, 1
     while True:
         yield a
