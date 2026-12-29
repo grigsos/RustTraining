@@ -1,7 +1,7 @@
 ## Type Conversions in Rust
 
 > **What you'll learn:** The `From` and `Into` traits for conversions that always work, `TryFrom` for conversions that can fail,
-> `FromStr` and `parse` for text, how `?` uses `From` to convert errors, and how to choose between them.
+> `FromStr` and `parse` for text, `serde` next to pydantic for JSON, how `?` uses `From` to convert errors, and how to choose between them.
 >
 > **Difficulty:** 🟡 Intermediate
 
@@ -280,6 +280,102 @@ It works because `?` calls `From` for you. More on that below.
 
 ***
 
+## Data From Outside: pydantic vs serde
+
+Most conversions in a real program happen at the edge, where JSON comes in. In modern Python that is
+pydantic's job. In Rust it is `serde`'s, and your `TryFrom` plugs right into it:
+
+```python
+# Python — pydantic checks outside data and gives you typed objects
+from pydantic import BaseModel, Field, ValidationError
+
+
+class Server(BaseModel):
+    host: str
+    port: int = Field(ge=1, le=65535)
+    tags: list[str] = []          # Optional in the JSON
+
+for raw in (
+    '{"host": "localhost", "port": 8080}',
+    '{"host": "localhost", "port": 0}',
+    '{"host": "localhost"}',
+    '{"host": "localhost", "port": "8080"}',
+):
+    try:
+        server = Server.model_validate_json(raw)
+        print(f"ok: {server.host}:{server.port} {server.tags}")
+    except ValidationError as e:
+        print(f"error: {e.errors()[0]['msg']}")
+
+# ok: localhost:8080 []
+# error: Input should be greater than or equal to 1
+# error: Field required
+# ok: localhost:8080 []        <- the text "8080" was converted for you
+```
+
+```rust
+// Rust — serde checks the shape, TryFrom checks the values
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+#[serde(try_from = "u16")]        // "read a u16, then call Port::try_from"
+struct Port(u16);
+
+impl TryFrom<u16> for Port {
+    type Error = String;
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        if value == 0 {
+            return Err("port cannot be 0".to_string());
+        }
+        Ok(Port(value))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct Server {
+    host: String,
+    port: Port,
+    #[serde(default)]             // Optional in the JSON
+    tags: Vec<String>,
+}
+
+fn main() {
+    for raw in [
+        r#"{"host": "localhost", "port": 8080}"#,
+        r#"{"host": "localhost", "port": 0}"#,
+        r#"{"host": "localhost"}"#,
+        r#"{"host": "localhost", "port": "8080"}"#,
+    ] {
+        match serde_json::from_str::<Server>(raw) {
+            Ok(s) => println!("ok: {}:{} {:?}", s.host, s.port.0, s.tags),
+            Err(e) => println!("error: {e}"),
+        }
+    }
+}
+
+// ok: localhost:8080 []
+// error: port cannot be 0 at line 1 column 32
+// error: missing field `port` at line 1 column 21
+// error: invalid type: string "8080", expected u16 at line 1 column 36
+```
+
+The idea is the same: check once at the edge, and after that the type is proof that the data is good. Three differences:
+
+| | pydantic | serde |
+|---|---|---|
+| Where the rules live | `Field(ge=1, le=65535)` on the model | In the type: a `u16` stops at 65535, `Port` refuses 0 |
+| `"8080"` for a number | Converted, unless you ask for strict mode | An error |
+| Several mistakes in one input | Reports them all | Stops at the first one |
+
+For rules such as "at least 1" or "is an email address" on many fields, crates like `garde` and `validator` add
+pydantic-style annotations on top of serde.
+
+> **Key insight**: If you like pydantic models, you will feel at home. `#[derive(Deserialize)]` turns any struct into one,
+> and because the field inside `Port` is private, code in other modules can't put a bad port in later (Ch. 11).
+
+***
+
 ## Which One Do I Use?
 
 | Your conversion | Implement | Callers write |
@@ -287,6 +383,7 @@ It works because `?` calls `From` for you. More on that below.
 | Always works | `From<A> for B` | `B::from(a)` or `a.into()` |
 | Can fail | `TryFrom<A> for B` | `B::try_from(a)` or `a.try_into()` |
 | Reads text, can fail | `FromStr for B` | `text.parse::<B>()` |
+| Reads JSON | `#[derive(Deserialize)]` (`serde`) | `serde_json::from_str::<B>(text)` |
 | Produces text | `Display for A` | `a.to_string()` or `format!("{a}")` |
 | Number to number, cutting off is fine | Nothing | `a as u8` |
 

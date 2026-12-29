@@ -21,6 +21,7 @@ import hmac
 import json
 import os
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -81,14 +82,23 @@ class Crates:
 
 
 def find_python() -> str:
-    """The Python 3.15 that uv manages. Calling it directly saves uv's own start-up on every click."""
-    find = subprocess.run(
-        ["uv", "python", "find", "--offline", "--no-project", "3.15"],
-        env=ENV, capture_output=True, text=True, check=False,
-    )
-    if find.returncode:
+    """A Python 3.15 with pydantic, made by uv once. Calling it directly saves uv's start-up on every click."""
+    python = ASSETS / ".venv" / "bin" / "python"
+    if python.exists():
+        return str(python)
+
+    def uv(*command: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["uv", *command], env=ENV, capture_output=True, text=True, check=False)
+
+    plain = uv("python", "find", "--no-project", "3.15")
+    if plain.returncode:
         sys.exit("uv has no Python 3.15 yet. Run this once, with internet: uv python install 3.15")
-    return find.stdout.strip()
+    made = uv("venv", "--quiet", "--python", plain.stdout.strip(), str(ASSETS / ".venv"))
+    if made.returncode == 0 and uv("pip", "install", "--quiet", "--python", str(python), "pydantic").returncode == 0:
+        return str(python)
+    shutil.rmtree(ASSETS / ".venv", ignore_errors=True)
+    print("Note: examples that use pydantic will not run (it could not be installed).")
+    return plain.stdout.strip()
 
 
 class Result(NamedTuple):
