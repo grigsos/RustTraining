@@ -17,7 +17,7 @@ deps="$PWD/tools/snippet-deps/target/debug/deps"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for c in "$@"; do
   if rustdoc --test --edition 2024 -L "$deps" "python-book/src/$c.md" >"$tmp/$c" 2>&1; then
-    echo "ok    $c: $(grep -E '^test result' "$tmp/$c" | tail -1 | cut -d. -f2)"
+    echo "ok    $c: $(awk '/^test result/{p+=$4; i+=$8} END{print p" passed, "i" ignored"}' "$tmp/$c")"
   else echo "FAIL  $c"; grep -E '^test .*FAILED|^error|^test result|^Test ' "$tmp/$c" | sort | uniq -c | head -40; bad=1; fi
 done
 exit $bad
