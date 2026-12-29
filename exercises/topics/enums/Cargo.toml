@@ -1,0 +1,11 @@
+[package]
+name = "enums"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+# Swaps your code for the reference solutions.
+solutions = []
+
+[dependencies]
