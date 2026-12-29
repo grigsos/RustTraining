@@ -140,14 +140,13 @@ systems language with compile-time memory safety.
 - [Releasing the GIL](ch19-unsafe-rust-and-ffi.md#releasing-the-gil)
 - [When and Why to Use Unsafe](ch19-unsafe-rust-and-ffi.md#when-and-why-to-use-unsafe)
 
-#### 20. Migration Patterns 🟡
+#### 20. Idiomatic Rust for Python Developers 🟡
 - [Common Python Patterns in Rust](ch20-migration-patterns.md#common-python-patterns-in-rust)
-- [Essential Crates for Python Developers](ch20-migration-patterns.md#essential-crates-for-python-developers)
-- [Incremental Adoption Strategy](ch20-migration-patterns.md#incremental-adoption-strategy)
+- [Idiomatic Rust for Python Developers](ch20-migration-patterns.md#idiomatic-rust-for-python-developers)
+- [Common Pitfalls and Solutions](ch20-migration-patterns.md#common-pitfalls-and-solutions)
 
-#### 21. Best Practices 🟡
-- [Idiomatic Rust for Python Developers](ch21-best-practices.md#idiomatic-rust-for-python-developers)
-- [Common Pitfalls and Solutions](ch21-best-practices.md#common-pitfalls-and-solutions)
+#### 21. Migrating a Python Project 🟡
+- [Incremental Adoption Strategy](ch21-best-practices.md#incremental-adoption-strategy)
 - [Python→Rust Rosetta Stone](ch21-best-practices.md#python--rust-rosetta-stone)
 - [Learning Path and Resources](ch21-best-practices.md#learning-path-and-resources)
 

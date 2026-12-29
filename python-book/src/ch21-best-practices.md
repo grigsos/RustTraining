@@ -1,334 +1,443 @@
-## Idiomatic Rust for Python Developers
+## Migrating a Python Project
 
-> **What you'll learn:** Top 10 habits to build, common pitfalls with fixes, a structured 3-month learning path,
-> the complete Python→Rust "Rosetta Stone" reference table, and recommended learning resources.
+> **What you'll learn:** When Rust is worth it and when it is not, how to find the hot spot before you write any Rust,
+> a step-by-step path with PyO3, how your Python tests keep both versions honest, a case study you can build,
+> plus a learning path and the complete Python→Rust "Rosetta Stone" table.
 >
 > **Difficulty:** 🟡 Intermediate
 
+You rarely need to rewrite a whole application. Most programs spend most of their time in a small part of the
+code. Move that part to Rust, keep the rest in Python, and stop when it is fast enough.
+
+***
+
+## Should You Migrate?
+
+| Situation | Advice | Why |
+|---|---|---|
+| Your own Python loops use the CPU for a long time | 🦀 Good candidate | This is where compiled code helps most |
+| You parse or transform large files, record by record | 🦀 Good candidate | Lots of small Python objects are created |
+| You need one binary without a Python install | 🦀 Consider a full Rust program | `cargo build --release` gives you one file |
+| The program waits for a database or a web service | 🐍 Keep Python | Rust waits just as long |
+| The time is spent inside NumPy, Polars or Pillow | 🐍 Keep Python | That code is compiled already |
+| The rules change every week | 🐍 Keep Python for now | Quick changes matter more than speed |
+| A better algorithm or an index would fix it | 🐍 Fix that first | Cheaper, and you would need it in Rust too |
+| Nobody else on the team reads Rust | ⚠️ Talk first | Somebody has to maintain it |
+
+> **Key insight**: Keep Python for orchestration, use Rust for computation.
+
+***
+
+## Incremental Adoption Strategy
+
 ```mermaid
-flowchart LR
-    A["🟢 Week 1-2<br/>Foundations<br/>'Why won't this compile?'"] --> B["🟡 Week 3-4<br/>Core Concepts<br/>'Oh, it's protecting me'"] 
-    B --> C["🟡 Month 2<br/>Intermediate<br/>'I see why this matters'"]
-    C --> D["🔴 Month 3+<br/>Advanced<br/>'Caught a bug at compile time!'"]
-    D --> E["🏆 Month 6<br/>Fluent<br/>'Better programmer everywhere'"]
-    style A fill:#d4edda
+flowchart TB
+    A["1️⃣ Profile Python<br/>(find the hot spot)"] --> B["2️⃣ Pin the behaviour<br/>(tests on the Python version)"]
+    B --> C["3️⃣ Write a Rust extension<br/>(PyO3 + maturin)"]
+    C --> D["4️⃣ Run the same tests<br/>on both versions"]
+    D --> E["5️⃣ Switch, then measure again"]
+    E --> F{"Fast enough?"}
+    F -->|Yes| G["Stop: hybrid 🐍+🦀"]
+    F -->|No| A
+    style A fill:#ffeeba
     style B fill:#fff3cd
-    style C fill:#fff3cd
-    style D fill:#f8d7da
-    style E fill:#c3e6cb,stroke:#28a745
+    style C fill:#d4edda
+    style D fill:#d4edda
+    style E fill:#d4edda
+    style G fill:#c3e6cb
 ```
 
-### Top 10 Habits to Build
+### Step 1: Find the Hot Spot
 
-1. **Use `match` on enums instead of `if isinstance()`**
-   ```python
-   # Python                              # Rust
-   if isinstance(shape, Circle): ...     match shape { Shape::Circle(r) => ... }
-   ```
+Don't guess. A profiler shows where the time goes:
 
-2. **Let the compiler guide you** — Read error messages carefully. Rust's
-   compiler is the best in any language. It tells you what's wrong AND how to fix it.
+```bash
+# Python 3.15+: the built-in sampling profiler
+uv run python -m profiling.sampling run main.py
 
-3. **Prefer `&str` over `String` in function parameters** — Accept the most
-   general type. `&str` works with both `String` and string literals.
+# Older versions: cProfile, sorted by total time in each function
+uv run python -m cProfile -s tottime main.py
+```
 
-4. **Use iterators instead of index loops** — Iterator chains are more idiomatic
-   and often faster than `for i in 0..vec.len()`.
+Look for a function that takes a large share of the time **and** has a clean edge: simple values go in, simple
+values come out. Numbers, strings, lists and dicts cross the bridge easily. A database session or a web
+request does not.
 
-5. **Embrace `Option` and `Result`** — Don't `.unwrap()` everything. Use `?`,
-   `map`, `and_then`, `unwrap_or_else`.
+The share also sets a limit. If a function takes 80% of the run time, then even an infinitely fast
+version leaves you with the other 20%, so the program can become at most 5 times faster:
 
-6. **Derive traits liberally** — `#[derive(Debug, Clone, PartialEq)]` should be
-   on most structs. It's free and makes testing easier.
+```python
+# Python — the best possible gain (Amdahl's law)
+def best_speedup(share: float, factor: float) -> float:
+    """Speedup of the whole program if `share` of it runs `factor` times faster."""
+    return 1 / ((1 - share) + share / factor)
 
-7. **Use `cargo clippy` religiously** — It catches hundreds of style and correctness
-   issues. Treat it like `ruff` for Rust.
 
-8. **Don't fight the borrow checker** — If you're fighting it, you're probably
-   structuring data wrong. Refactor to make ownership clear.
+print(f"{best_speedup(0.80, 20):.1f}")  # 4.2
+print(f"{best_speedup(0.10, 20):.1f}")  # 1.1  (not worth a rewrite)
+```
 
-9. **Use enums for state machines** — Instead of string flags or booleans, use
-   enums. The compiler ensures you handle every state.
+### Step 2: Pin the Behaviour with Tests
 
-10. **Clone first, optimize later** — When learning, use `.clone()` freely to
-    avoid ownership complexity. Optimize only when profiling shows a need.
+Before you write any Rust, write tests for the Python function. Include the ugly cases: an empty file, a bad
+number, a missing column. These tests are your safety net. They don't care which language the function is written in.
 
-### Common Mistakes from Python Developers
+### Step 3: Write the Rust Extension
 
-| Mistake | Why | Fix |
-|---------|-----|-----|
-| `.unwrap()` everywhere | Panics at runtime | Use `?` or `match` |
-| String instead of &str | Unnecessary allocation | Use `&str` for params |
-| `for i in 0..vec.len()` | Not idiomatic | `for item in &vec` |
-| Ignoring clippy warnings | Miss easy improvements | `cargo clippy` |
-| Too many `.clone()` calls | Performance overhead | Refactor ownership |
-| Giant main() function | Hard to test | Extract into lib.rs |
-| Not using `#[derive()]` | Re-inventing the wheel | Derive common traits |
-| Panicking on errors | Not recoverable | Return `Result<T, E>` |
+[Ch. 19](ch19-unsafe-rust-and-ffi.md) shows the project setup, the conversions and the type stubs. Two rules keep an extension healthy:
+
+- **Keep the logic free of PyO3.** Put it in ordinary Rust functions, and let a thin `#[pyfunction]` call them. Then `cargo test` works without Python.
+- **Cross the bridge rarely.** One call with a file name or a whole list is good. One call per row is not.
+
+### Step 4: Run Both Versions
+
+Keep the Python version and run the same tests against both. If you can, also compare them on a
+copy of real data, because real data has cases you did not think of.
+
+### Step 5: Switch, Measure, Decide
+
+Change the import, then measure the *whole* program again, with a release build. Keep the old version for a
+while so that you can switch back. Then go back to step 1, or stop. Stopping is a good result.
 
 ***
 
-## Performance Comparison
+## 💼 Case Study: Totals from a Transaction File
 
-### Benchmark: Common Operations
-```text
-Operation              Python 3.12    Rust (release)    Speedup
-─────────────────────  ────────────   ──────────────    ─────────
-Fibonacci(40)          ~25s           ~0.3s             ~80x
-Sort 10M integers      ~5.2s          ~0.6s             ~9x
-JSON parse 100MB       ~8.5s          ~0.4s             ~21x
-Regex 1M matches       ~3.1s          ~0.3s             ~10x
-HTTP server (req/s)    ~5,000         ~150,000          ~30x
-SHA-256 1GB file       ~12s           ~1.2s             ~10x
-CSV parse 1M rows      ~4.5s          ~0.2s             ~22x
-String concatenation   ~2.1s          ~0.05s            ~42x
+> This is an **illustrative** example, not a report about a real company. The code is complete, so you can build it and
+> measure on your own data.
+
+A nightly job reads a large CSV file of card transactions and adds up the amount per category. The profiler points
+at one function, `totals_by_category`. It takes a path and returns a small dict: a clean edge.
+
+### The Python Version
+
+```python
+# Python — transactions.py
+import csv
+from collections import Counter
+
+RULES = (("amazon", "shopping"), ("uber", "transport"), ("starbucks", "food"))
+
+
+def categorize(merchant: str) -> str:
+    name = merchant.lower()
+    return next((category for word, category in RULES if word in name), "other")
+
+
+def parse_cents(text: str) -> int:
+    """Turn "12.5" into 1250, without floats."""
+    whole, _, fraction = text.partition(".")
+    digits = whole + fraction
+    if not whole or len(fraction) > 2 or not (digits.isascii() and digits.isdigit()):
+        raise ValueError(f"invalid amount: {text}")
+    return int(whole) * 100 + int(fraction.ljust(2, "0"))
+
+
+def totals_by_category(path: str) -> dict[str, int]:
+    totals: Counter[str] = Counter()
+    with open(path, newline="", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            totals[categorize(row["merchant"])] += parse_cents(row["amount"])
+    return dict(totals)
 ```
 
-> **Note**: Python with C extensions (NumPy, etc.) dramatically narrows the gap
-> for numerical work. These benchmarks compare pure Python vs pure Rust.
+### The Rust Logic
 
-### Memory Usage
-```text
-Python:                                 Rust:
-─────────                               ─────
-- Object header: 28 bytes/object       - No object header
-- int: 28 bytes (even for 0)           - i32: 4 bytes, i64: 8 bytes
-- str "hello": 54 bytes                - &str "hello": 16 bytes (ptr + len)
-- list of 1000 ints: ~36 KB            - Vec<i32>: ~4 KB
-  (8 KB pointers + 28 KB int objects)
-- dict of 100 items: ~5.5 KB           - HashMap of 100: ~2.4 KB
+No PyO3 here, only things you know: `serde` for the rows, `anyhow` for the errors, and the entry API.
 
-Total for typical application:
-- Python: 50-200 MB baseline           - Rust: 1-5 MB baseline
-```
-
-***
-
-## Common Pitfalls and Solutions
-
-### Pitfall 1: "The Borrow Checker Won't Let Me"
 ```rust
-// Problem: trying to iterate and modify
-let mut items = vec![1, 2, 3, 4, 5];
-// for item in &items {
-//     if *item > 3 { items.push(*item * 2); }  // ❌ Can't borrow mut while borrowed
-// }
+// Rust — fast_totals/src/totals.rs
+use std::collections::HashMap;
+use std::io::Read;
 
-// Solution 1: collect changes, apply after
-let additions: Vec<i32> = items.iter()
-    .filter(|&&x| x > 3)
-    .map(|&x| x * 2)
-    .collect();
-items.extend(additions);
+use anyhow::{Context, Result};
+use serde::Deserialize;
 
-// Solution 2: use retain/extend
-items.retain(|&x| x <= 3);
+const RULES: [(&str, &str); 3] =
+    [("amazon", "shopping"), ("uber", "transport"), ("starbucks", "food")];
+
+#[derive(Deserialize)]
+struct Transaction {                    // Columns are matched by name, like DictReader
+    merchant: String,
+    amount: String,
+}
+
+fn categorize(merchant: &str) -> &'static str {
+    let name = merchant.to_lowercase();
+    RULES
+        .iter()
+        .find(|(word, _)| name.contains(word))
+        .map_or("other", |(_, category)| category)
+}
+
+fn parse_cents(text: &str) -> Option<i64> {
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let digits_only = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() || fraction.len() > 2 || !digits_only(whole) || !digits_only(fraction) {
+        return None;
+    }
+    let cents: i64 = format!("{fraction:0<2}").parse().ok()?;       // "5" → "50"
+    whole.parse::<i64>().ok()?.checked_mul(100)?.checked_add(cents) // None if too big
+}
+
+pub fn totals_by_category(input: impl Read) -> Result<HashMap<&'static str, i64>> {
+    let mut totals = HashMap::new();
+    for row in csv::Reader::from_reader(input).deserialize() {
+        let row: Transaction = row?;
+        let cents = parse_cents(&row.amount)
+            .with_context(|| format!("invalid amount: {}", row.amount))?;
+        *totals.entry(categorize(&row.merchant)).or_insert(0) += cents;
+    }
+    Ok(totals)
+}
+# let data = "merchant,amount\nAmazon EU,12.50\nUBER trip,8\nAmazon,0.5\nBakery,3.20\n";
+# let totals = totals_by_category(data.as_bytes()).unwrap();
+# assert_eq!(totals, HashMap::from([("shopping", 1300), ("transport", 800), ("other", 320)]));
+# assert!(totals_by_category("merchant,amount\nUber,-1\n".as_bytes()).is_err());
+# assert_eq!((parse_cents("5."), parse_cents(".5"), parse_cents("1.234")), (Some(500), None, None));
 ```
 
-### Pitfall 2: "Too Many String Types"
-```rust
-// When in doubt:
-// - &str for function parameters
-// - String for struct fields and return values
-// - &str literals ("hello") work everywhere &str is expected
+The function accepts anything that implements `Read`. The extension passes a file, and a Rust test can pass
+`"merchant,amount\n...".as_bytes()`.
 
-fn process(input: &str) -> String {    // Accept &str, return String
-    format!("Processed: {}", input)
+### The Bridge
+
+```rust,ignore
+// Rust — fast_totals/src/lib.rs
+mod totals;
+
+use std::collections::HashMap;
+use std::fs::File;
+
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+
+/// Add up the amounts (in cents) per category.
+#[pyfunction]
+fn totals_by_category(path: &str) -> PyResult<HashMap<&'static str, i64>> {
+    let file = File::open(path)?;                                  // FileNotFoundError, ...
+    totals::totals_by_category(file).map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pymodule]
+mod _core {
+    #[pymodule_export]
+    use super::totals_by_category;
 }
 ```
 
-### Pitfall 3: "I Miss Python's Simplicity"
-```rust
-// Python one-liner:
-// result = [x**2 for x in data if x > 0]
+The setup follows [Ch. 19](ch19-unsafe-rust-and-ffi.md), started inside your existing project:
 
-// Rust equivalent:
-let result: Vec<i32> = data.iter()
-    .filter(|&&x| x > 0)
-    .map(|&x| x * x)
-    .collect();
-
-// It's more verbose, but:
-// - Type-safe at compile time
-// - 10-100x faster
-// - No runtime type errors possible
-// - Explicit about memory allocation (.collect())
+```bash
+uv init --lib --build-backend maturin fast_totals
+cd fast_totals
+cargo add pyo3@0.30 anyhow csv
+cargo add serde --features derive
+cd ..
+uv add ./fast_totals
+uv add --dev pytest
 ```
 
-### Pitfall 4: "Where's My REPL?"
-```rust
-// Rust has no REPL. Instead:
-// 1. Use `cargo test` as your REPL — write small tests to try things
-// 2. Use Rust Playground (play.rust-lang.org) for quick experiments
-// 3. Use `dbg!()` macro for quick debug output
-// 4. Use `cargo watch -x test` for auto-running tests on save
+As in Ch. 19, simplify the `pyo3` line in `fast_totals/Cargo.toml` to `pyo3 = "0.30"`. Then export the function from `fast_totals/src/fast_totals/__init__.py`, and describe it in `_core.pyi`:
 
-#[test]
-fn playground() {
-    // Use this as your "REPL" — run with `cargo test playground`
-    let result = "hello world"
-        .split_whitespace()
-        .map(|w| w.to_uppercase())
-        .collect::<Vec<_>>();
-    dbg!(&result);  // Prints: [src/main.rs:5] &result = ["HELLO", "WORLD"]
-}
+```python
+# fast_totals/src/fast_totals/_core.pyi
+def totals_by_category(path: str) -> dict[str, int]: ...
 ```
+
+### One Set of Tests, Two Versions
+
+`parametrize` runs every test twice, once per implementation:
+
+```python
+# Python — test_totals.py
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+import fast_totals
+import transactions
+
+type Totals = Callable[[str], dict[str, int]]
+
+both = pytest.mark.parametrize(
+    "totals",
+    [transactions.totals_by_category, fast_totals.totals_by_category],
+    ids=["python", "rust"],
+)
+
+
+@both
+def test_adds_up_per_category(totals: Totals, tmp_path: Path) -> None:
+    file = tmp_path / "data.csv"
+    file.write_text("merchant,amount\nAmazon EU,12.50\nUBER trip,8\nAmazon,0.5\n", encoding="utf-8")
+    assert totals(str(file)) == {"shopping": 1300, "transport": 800}
+
+
+@both
+@pytest.mark.parametrize("amount", ["-1", "abc", "1.234", ""])
+def test_rejects_bad_amounts(totals: Totals, tmp_path: Path, amount: str) -> None:
+    file = tmp_path / "data.csv"
+    file.write_text(f"merchant,amount\nUber,{amount}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid amount"):
+        totals(str(file))
+
+
+@both
+def test_missing_file(totals: Totals) -> None:
+    with pytest.raises(FileNotFoundError):
+        totals("missing.csv")
+```
+
+```bash
+uv run python -m pytest
+```
+
+### Where the Two Still Differ
+
+"The same behaviour" is a decision, not something you get for free. Look for differences like these:
+
+| Case | Python version | Rust version |
+|---|---|---|
+| Column `amount` is missing | `KeyError` | `ValueError` |
+| A row has an extra column | Accepted | `ValueError` |
+| A total larger than an `i64` | Works, ints have no limit | Overflow: a panic in debug, wraps in release |
+| Order of the result | First seen | Different every run |
+
+For each one, choose: accept it and write it down, or add a test and make both versions agree.
+
+### The Switch
+
+```python
+# Python — before
+from transactions import totals_by_category
+
+print(totals_by_category("data.csv"))
+```
+
+```python
+# Python — after: only the import changes
+from fast_totals import totals_by_category
+
+print(totals_by_category("data.csv"))
+```
+
+Now measure with your own file, as in Ch. 19. Use the same input for both, repeat the run a few times, and write down the machine and
+the versions. That is the only number that matters for your project.
+
+> **Key insight**: The function returns a handful of totals, not millions of rows. All the small objects stay in Rust. An extension that returns every row as a dict spends much of its time building Python objects.
 
 ***
 
 ## Learning Path and Resources
 
-### Week 1-2: Foundations
-- [ ] Install Rust, set up VS Code with rust-analyzer
-- [ ] Complete chapters 1-4 of this guide (types, control flow)
-- [ ] Write 5 small programs converting Python scripts to Rust
-- [ ] Get comfortable with `cargo build`, `cargo test`, `cargo clippy`
+| When | Chapters | Build something |
+|---|---|---|
+| Week 1-2: first steps | 1-5 | Turn five small Python scripts into Rust. Get used to `cargo check`, `test` and `clippy` |
+| Week 3-4: thinking in Rust | 6-11 | Rewrite a data processing script. Read every compiler error to the end |
+| Month 2: abstractions | 12-16 | A command-line tool with `clap` and `serde`, with tests |
+| Month 3: both worlds | 17-21 | Move one hot spot of a Python project to Rust with PyO3 |
+| After that | 22 | The [capstone project](ch22-capstone-project.md), then a small web service with `axum` |
 
-### Week 3-4: Core Concepts
-- [ ] Complete chapters 5-8 (structs, enums, ownership, modules)
-- [ ] Rewrite a Python data processing script in Rust
-- [ ] Practice with `Option<T>` and `Result<T, E>` until natural
-- [ ] Read compiler error messages carefully — they're teaching you
-
-### Month 2: Intermediate
-- [ ] Complete chapters 9-12 (error handling, traits, iterators)
-- [ ] Build a CLI tool with `clap` and `serde`
-- [ ] Write a PyO3 extension for a Python project hotspot
-- [ ] Practice iterator chains until they feel like comprehensions
-
-### Month 3: Advanced
-- [ ] Complete chapters 13-16 (concurrency, unsafe, testing)
-- [ ] Build a web service with `axum` and `tokio`
-- [ ] Contribute to an open-source Rust project
-- [ ] Read "Programming Rust" (O'Reilly) for deeper understanding
+These are rough guides. Ownership takes most people the longest, so don't worry if weeks 3-4 become 5-6.
 
 ### Recommended Resources
-- **The Rust Book**: https://doc.rust-lang.org/book/ (official, excellent)
-- **Rust by Example**: https://doc.rust-lang.org/rust-by-example/ (learn by doing)
-- **Rustlings**: https://github.com/rust-lang/rustlings (exercises)
-- **Rust Playground**: https://play.rust-lang.org/ (online compiler)
-- **This Week in Rust**: https://this-week-in-rust.org/ (newsletter)
-- **PyO3 Guide**: https://pyo3.rs/ (Python ↔ Rust bridge)
-- **Comprehensive Rust** (Google): https://google.github.io/comprehensive-rust/
+
+- **The Rust Book**: <https://doc.rust-lang.org/book/> (official, excellent)
+- **Rust by Example**: <https://doc.rust-lang.org/rust-by-example/> (learn by doing)
+- **Rustlings**: <https://rustlings.rust-lang.org/> (small exercises)
+- **Rust Playground**: <https://play.rust-lang.org/> (online compiler)
+- **PyO3 Guide**: <https://pyo3.rs/> (Python ↔ Rust bridge)
+- **Comprehensive Rust** (Google): <https://google.github.io/comprehensive-rust/>
+- **This Week in Rust**: <https://this-week-in-rust.org/> (newsletter)
 
 ### Python → Rust Rosetta Stone
 
 | Python | Rust | Chapter |
 |--------|------|---------|
-| `list` | `Vec<T>` | 5 |
-| `dict` | `HashMap<K,V>` | 5 |
-| `set` | `HashSet<T>` | 5 |
-| `tuple` | `(T1, T2, ...)` | 5 |
-| `class` | `struct` + `impl` | 5 |
-| `@dataclass` | `#[derive(...)]` | 5, 12a |
-| `Enum` | `enum` | 6 |
-| `None` | `Option<T>` | 6 |
-| `raise`/`try`/`except` | `Result<T,E>` + `?` | 9 |
-| `Protocol` (PEP 544) | `trait` | 10 |
-| `TypeVar` | Generics `<T>` | 10 |
-| `__dunder__` methods | Traits (Display, Add, etc.) | 10 |
-| `lambda` | `\|args\| body` | 12 |
-| generator `yield` | `impl Iterator` | 12 |
-| list comprehension | `.map().filter().collect()` | 12 |
-| `@decorator` | Higher-order fn or macro | 12a, 15 |
-| `asyncio` | `tokio` | 13 |
-| `threading` | `std::thread` | 13 |
-| `multiprocessing` | `rayon` | 13 |
-| `unittest.mock` | `mockall` | 14a |
-| `pytest` | `cargo test` + `rstest` | 14a |
-| `pip install` | `cargo add` | 8 |
-| `requirements.txt` | `Cargo.lock` | 8 |
-| `pyproject.toml` | `Cargo.toml` | 8 |
-| `with` (context mgr) | Scope-based `Drop` | 15 |
-| `json.dumps/loads` | `serde_json` | 15 |
+| `int`, `float`, `bool` | `i32`/`i64`/..., `f64`, `bool` | [3](ch03-built-in-types-and-variables.md) |
+| `str` | `String` / `&str` | [4](ch04-strings-and-printing.md) |
+| f-string | `format!("{name}")` | [4](ch04-strings-and-printing.md) |
+| `x if ok else y` | `if ok { x } else { y }` | [5](ch05-control-flow.md) |
+| `copy.deepcopy(x)` | `x.clone()` | [6](ch06-ownership-and-borrowing.md) |
+| `class` | `struct` + `impl` | [7](ch07-structs-and-methods.md) |
+| `@dataclass` | `#[derive(...)]` | [7](ch07-structs-and-methods.md) |
+| `Enum`, `A \| B` | `enum` | [8](ch08-enums-and-pattern-matching.md) |
+| `T \| None` | `Option<T>` | [8](ch08-enums-and-pattern-matching.md) |
+| `match` | `match` (must be exhaustive) | [8](ch08-enums-and-pattern-matching.md) |
+| `list` | `Vec<T>` | [9](ch09-data-structures-and-collections.md) |
+| `tuple` | `(T1, T2, ...)` | [9](ch09-data-structures-and-collections.md) |
+| `dict` / `set` | `HashMap<K, V>` / `HashSet<T>` | [9](ch09-data-structures-and-collections.md) |
+| `raise` / `try` / `except` | `Result<T, E>` + `?` | [10](ch10-error-handling.md) |
+| `uv add` | `cargo add` | [11](ch11-crates-and-modules.md) |
+| `pyproject.toml` / `uv.lock` | `Cargo.toml` / `Cargo.lock` | [11](ch11-crates-and-modules.md) |
+| `Protocol` | `trait` | [12](ch12-traits-and-generics.md) |
+| `def f[T](x: T)` | `fn f<T>(x: T)` | [12](ch12-traits-and-generics.md) |
+| `__str__`, `__add__`, ... | `Display`, `Add`, ... | [12](ch12-traits-and-generics.md) |
+| `int("42")` | `"42".parse::<i32>()` | [13](ch13-from-and-into-traits.md) |
+| pydantic, `json` | `serde`, `serde_json` | [13](ch13-from-and-into-traits.md) |
+| `lambda x: x + 1` | `\|x\| x + 1` | [14](ch14-closures-and-iterators.md) |
+| List comprehension | `.iter().filter().map().collect()` | [14](ch14-closures-and-iterators.md) |
+| Generator with `yield` | `impl Iterator` | [14](ch14-closures-and-iterators.md) |
+| Object with several owners | `Rc<T>`, or `Arc<T>` between threads | [15](ch15-lifetimes-and-smart-pointers.md) |
+| `pytest` | `cargo test` + `rstest` | [16](ch16-testing.md) |
+| `unittest.mock` | A fake, or `mockall` | [16](ch16-testing.md) |
+| `threading` | `std::thread` | [17](ch17-concurrency.md) |
+| `ProcessPoolExecutor` | `rayon` | [17](ch17-concurrency.md) |
+| `asyncio` | `tokio` | [18](ch18-async.md) |
+| `with` | Scope and `Drop` | [20](ch20-migration-patterns.md#context-manager--raii-drop) |
+| `@decorator` | Wrapper function or macro | [20](ch20-migration-patterns.md#decorator--wrapper-function) |
+| `@cache` on a config loader | `LazyLock` | [20](ch20-migration-patterns.md#global-config--lazylock) |
+
+> 📌 **See also**: [Ch. 11 — Crates and Modules](ch11-crates-and-modules.md#essential-crates-for-python-developers) has the table of Python packages and their Rust crates.
 
 ***
 
 ## Final Thoughts for Python Developers
 
-```rust
-What you'll miss from Python:
-- REPL and interactive exploration
-- Rapid prototyping speed
-- Rich ML/AI ecosystem (PyTorch, etc.)
-- "Just works" dynamic typing
-- pip install and immediate use
+| What you'll miss from Python | What you'll gain from Rust |
+|---|---|
+| The REPL and quick experiments | Many bugs found before the program runs |
+| Prototypes in an afternoon | No surprise `None`: the type tells you |
+| The ML and data science ecosystem | Threads without data races in safe code |
+| Short code for small jobs | One binary to deploy |
 
-What you'll gain from Rust:
-- "If it compiles, it works" confidence
-- 10-100x performance improvement
-- No more runtime type errors
-- No more None/null crashes
-- True parallelism (no GIL!)
-- Single binary deployment
-- Predictable memory usage
-- The best compiler error messages in any language
+You don't have to choose a side. Python stays a great tool. Now you have a second one for the places where Python is
+too slow, or where a mistake is too expensive.
 
-The journey:
-Week 1:   "Why does the compiler hate me?"
-Week 2:   "Oh, it's actually protecting me from bugs"
-Month 1:  "I see why this matters"
-Month 2:  "I caught a bug at compile time that would've been a production incident"
-Month 3:  "I don't want to go back to untyped code"
-Month 6:  "Rust has made me a better programmer in every language"
-```
-
----
+***
 
 ## Exercises
 
 <details>
-<summary><strong>🏋️ Exercise: Code Review Checklist</strong> (click to expand)</summary>
+<summary><strong>🏋️ Exercise: Migration Decision Matrix</strong> (click to expand)</summary>
 
-**Challenge**: Review this Rust code (written by a Python developer) and identify 5 idiomatic improvements:
+**Challenge**: You maintain a Python web application with these parts. For each one, decide: **keep Python**,
+**PyO3 bridge**, or **full Rust**. Say why, and what you would measure first.
 
-```rust
-fn get_name(names: Vec<String>, index: i32) -> String {
-    if index >= 0 && (index as usize) < names.len() {
-        return names[index as usize].clone();
-    } else {
-        return String::from("");
-    }
-}
-
-fn main() {
-    let mut result = String::from("");
-    let names = vec!["Alice".to_string(), "Bob".to_string()];
-    result = get_name(names.clone(), 0);
-    println!("{}", result);
-}
-```
+1. Flask route handlers (read the request, return JSON)
+2. Thumbnails with Pillow, 10,000 images a day
+3. Database queries through SQLAlchemy
+4. A nightly job that checks a 2 GB CSV file in a pure Python loop
+5. An admin dashboard with Jinja2 templates
 
 <details>
 <summary>🔑 Solution</summary>
 
-Five improvements:
+| Part | Decision | Why |
+|---|---|---|
+| Route handlers | 🐍 Keep Python | Mostly waiting for other services |
+| Thumbnails | 🐍 Keep Python | One image every 9 seconds or so, and Pillow already runs compiled code |
+| Database queries | 🐍 Keep Python | The database does the work. Look at the queries and the indexes |
+| CSV job | 🦀 PyO3 bridge | Your own loop on the CPU, and a clean edge: path in, result out. Profile it first |
+| Admin dashboard | 🐍 Keep Python | Templates, no performance problem |
 
-```rust
-// 1. Take &[String] not Vec<String> (don't take ownership of the whole vec)
-// 2. Use usize for index (not i32 — indices are always non-negative)
-// 3. Return Option<&str> instead of empty string (use the type system!)
-// 4. Use .get() instead of bounds-checking manually
-// 5. Don't clone() in main — pass a reference
+The CSV job could also become a full Rust program, if nothing else in it needs Python.
 
-fn get_name(names: &[String], index: usize) -> Option<&str> {
-    names.get(index).map(|s| s.as_str())
-}
-
-fn main() {
-    let names = vec!["Alice".to_string(), "Bob".to_string()];
-    match get_name(&names, 0) {
-        Some(name) => println!("{name}"),
-        None => println!("Not found"),
-    }
-}
-```
-
-**Key takeaway**: Python habits that hurt in Rust: cloning everything (use borrows), using sentinel values like `""` (use `Option`), taking ownership when borrowing suffices, and using signed integers for indices.
+**Key takeaway**: The best candidate is CPU-bound code *of your own* with a clean edge. "It handles many items" is not a reason. A profile is.
 
 </details>
 </details>
 
 ***
-
-*End of Rust for Python Programmers Training Guide*

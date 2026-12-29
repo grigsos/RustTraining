@@ -1,465 +1,512 @@
-## Common Python Patterns in Rust
+## Idiomatic Rust for Python Developers
 
-> **What you'll learn:** How to translate dict→struct, class→struct+impl, list comprehension→iterator chain,
-> decorator→trait, and context manager→Drop/RAII. Plus essential crates and an incremental adoption strategy.
+> **What you'll learn:** How everyday Python patterns look in Rust (dict→struct, keyword defaults→`Default`, context manager→`Drop`,
+> decorator→wrapper function, module-level singleton→`LazyLock`), ten habits to build, the mistakes most Python developers make,
+> and `cargo clippy` beside `ruff`.
 >
 > **Difficulty:** 🟡 Intermediate
 
+You know the pieces of Rust by now. This chapter is about putting them together the way Rust
+developers do, so your code stops looking like Python with braces.
+
+***
+
+## Common Python Patterns in Rust
+
 ### Dictionary → Struct
+
+A dict with fixed keys is a struct in disguise. In modern Python you would already write a dataclass:
+
 ```python
-# Python — dict as data container (very common)
-user = {
-    "name": "Alice",
-    "age": 30,
-    "email": "alice@example.com",
-    "active": True,
-}
-print(user["name"])
+# Python — from a loose dict to a dataclass
+from dataclasses import dataclass
+
+raw = {"name": "Alice", "age": 30, "active": True}
+print(raw["name"])        # A typo in the key is a KeyError at run time
+
+
+@dataclass
+class User:
+    name: str
+    age: int
+    active: bool = True
+
+
+user = User(name="Alice", age=30)
+print(user.name)          # A typo here is found by ty
 ```
 
 ```rust
-// Rust — struct with named fields
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+// Rust — a struct from the start
+#[derive(Debug, Clone, PartialEq)]
 struct User {
     name: String,
-    age: i32,
-    email: String,
+    age: u32,
     active: bool,
 }
 
-let user = User {
-    name: "Alice".into(),
-    age: 30,
-    email: "alice@example.com".into(),
-    active: true,
-};
-println!("{}", user.name);
+let user = User { name: "Alice".into(), age: 30, active: true };
+println!("{}", user.name);     // A typo here does not compile
 ```
 
-### Context Manager → RAII (Drop)
+When is a dict still a `HashMap`? Ask who chooses the keys:
+
+| The keys are... | Python | Rust |
+|---|---|---|
+| Known while you write the code | `@dataclass` | `struct` |
+| Known only from the data (words, user ids) | `dict[str, int]` | `HashMap<String, i32>` |
+| A fixed set of options | `Enum` as key | `enum` as key, or a `match` |
+| JSON from outside | pydantic model | `struct` with `serde` ([Ch. 13](ch13-from-and-into-traits.md)) |
+
+> 📌 **See also**: [Ch. 7 — Structs](ch07-structs-and-methods.md) for methods, and [Ch. 9 — Collections](ch09-data-structures-and-collections.md) for `HashMap` and the entry API.
+
+### Default Arguments → `Default`
+
+Rust has no default arguments and no keyword arguments. For one or two options, take an `Option`.
+For more, use a struct that implements `Default`, and name only the fields you change:
+
 ```python
-# Python — context manager for resource cleanup
-class FileManager:
-    def __init__(self, path):
-        self.file = open(path, 'w')
+# Python — keyword arguments with defaults
+def connect(host: str, *, port: int = 5432, timeout: int = 30, tls: bool = True) -> str:
+    return f"{host}:{port} timeout={timeout} tls={tls}"
 
-    def __enter__(self):
-        return self.file
 
-    def __exit__(self, *args):
-        self.file.close()
-
-with FileManager("output.txt") as f:
-    f.write("hello")
-# File automatically closed when exiting `with`
+print(connect("db.local", timeout=5))  # db.local:5432 timeout=5 tls=True
 ```
 
 ```rust
-// Rust — RAII: Drop trait runs when value goes out of scope
-use std::fs::File;
-use std::io::Write;
-
-fn write_file() -> std::io::Result<()> {
-    let mut file = File::create("output.txt")?;
-    file.write_all(b"hello")?;
-    Ok(())
-    // File automatically closed when `file` goes out of scope
-    // No `with` needed — RAII handles it!
+// Rust — an options struct with Default
+struct ConnectOptions {
+    port: u16,
+    timeout: u32,
+    tls: bool,
 }
+
+impl Default for ConnectOptions {
+    fn default() -> Self {
+        Self { port: 5432, timeout: 30, tls: true }
+    }
+}
+
+fn connect(host: &str, options: &ConnectOptions) -> String {
+    let ConnectOptions { port, timeout, tls } = options;
+    format!("{host}:{port} timeout={timeout} tls={tls}")
+}
+
+let options = ConnectOptions { timeout: 5, ..Default::default() };   // The rest: defaults
+println!("{}", connect("db.local", &options));   // db.local:5432 timeout=5 tls=true
 ```
 
-### Decorator → Higher-Order Function or Macro
-```python
-# Python — decorator for timing
-import functools, time
+If every default is "zero, empty or false", `#[derive(Default)]` writes the `impl` for you.
 
-def timed(func):
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
+### Context Manager → RAII (`Drop`)
+
+Files, locks and sockets clean up after themselves in Rust. The cleanup runs when the owner goes out of
+scope, so there is no `with` to forget. For your own cleanup, implement `Drop`:
+
+```python
+# Python — a context manager
+from collections.abc import Generator
+from contextlib import contextmanager
+
+
+@contextmanager
+def section(name: str) -> Generator[None]:
+    print(f"start {name}")
+    try:
+        yield
+    finally:
+        print(f"end {name}")
+
+
+with section("load"):
+    print("working")
+print("after")
+```
+
+```rust
+// Rust — a guard: Drop runs when the value goes out of scope
+struct Section(String);
+
+impl Section {
+    fn new(name: &str) -> Self {
+        println!("start {name}");          // __enter__
+        Section(name.to_string())
+    }
+}
+
+impl Drop for Section {
+    fn drop(&mut self) {
+        println!("end {}", self.0);        // __exit__
+    }
+}
+
+{
+    let _section = Section::new("load");   // The block is the `with` body
+    println!("working");
+}                                          // `end load` is printed here
+println!("after");
+```
+
+Both print `start load`, `working`, `end load`, `after`. Three things to know:
+
+- **Write `_section`, not `_`.** `let _ = Section::new("load");` drops the guard at once, before the work starts.
+- **Early exits are safe.** `drop` also runs after `return` or `?`, and normally during a panic.
+- **`drop` cannot return an error.** If closing can fail and you care, offer a method such as `finish(self) -> Result<...>`.
+
+### Decorator → Wrapper Function
+
+A decorator takes a function and returns a new one. The simple Rust form is a function that takes a closure:
+
+```python
+# Python — a typed decorator
+import time
+from collections.abc import Callable
+from functools import wraps
+
+
+def timed[**P, R](func: Callable[P, R]) -> Callable[P, R]:
+    @wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         start = time.perf_counter()
         result = func(*args, **kwargs)
-        elapsed = time.perf_counter() - start
-        print(f"{func.__name__} took {elapsed:.4f}s")
+        print(f"took {time.perf_counter() - start:.4f}s")
         return result
+
     return wrapper
 
+
 @timed
-def slow_function():
-    time.sleep(1)
+def total(limit: int) -> int:
+    return sum(range(limit))
+
+
+print(total(1_000))  # 499500
 ```
 
 ```rust
-// Rust — no decorators, use wrapper functions or macros
+// Rust — a function that runs a closure
 use std::time::Instant;
 
-fn timed<F, R>(name: &str, f: F) -> R
-where
-    F: FnOnce() -> R,
-{
+fn timed<R>(name: &str, work: impl FnOnce() -> R) -> R {
     let start = Instant::now();
-    let result = f();
-    println!("{} took {:.4?}", name, start.elapsed());
+    let result = work();
+    println!("{name} took {:.4?}", start.elapsed());
     result
 }
 
-// Usage:
-let result = timed("slow_function", || {
-    std::thread::sleep(std::time::Duration::from_secs(1));
-    42
-});
+fn total(limit: u64) -> u64 {
+    (0..limit).sum()
+}
+
+println!("{}", timed("total", || total(1_000)));   // 499500
 ```
 
-### Iterator Pipeline (Data Processing)
+The difference: Python wraps the *definition*, Rust wraps the *call*. You see at the call site that something
+extra happens. Attributes such as `#[derive(...)]` and `#[tokio::main]` look like decorators, but they are
+macros: they write code at compile time.
+
+### Data Pipeline → Iterators and `Result`
+
 ```python
-# Python — chain of transformations
+# Python — count large sales per region
 import csv
+import io
 from collections import Counter
 
-def analyze_sales(filename):
-    with open(filename) as f:
-        reader = csv.DictReader(f)
-        sales = [
-            row for row in reader
-            if float(row["amount"]) > 100
-        ]
-    by_region = Counter(sale["region"] for sale in sales)
-    top_regions = by_region.most_common(5)
-    return top_regions
+DATA = "region,amount\nnorth,250\nsouth,80\nnorth,120\nwest,300\n"
+
+
+def top_regions(text: str, limit: int) -> list[tuple[str, int]]:
+    counts = Counter(
+        row["region"]
+        for row in csv.DictReader(io.StringIO(text))
+        if float(row["amount"]) > 100
+    )
+    return counts.most_common(limit)
+
+
+print(top_regions(DATA, 2))  # [('north', 2), ('west', 1)]
 ```
 
 ```rust
-// Rust — iterator chains with strong types
+// Rust — the same, with typed rows
 use std::collections::HashMap;
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(serde::Deserialize)]
 struct Sale {
     region: String,
     amount: f64,
 }
 
-fn analyze_sales(filename: &str) -> Vec<(String, usize)> {
-    let data = std::fs::read_to_string(filename).unwrap();
-    let mut reader = csv::Reader::from_reader(data.as_bytes());
-
-    let mut by_region: HashMap<String, usize> = HashMap::new();
-    for sale in reader.deserialize::<Sale>().flatten() {
+fn top_regions(text: &str, limit: usize) -> Result<Vec<(String, usize)>, csv::Error> {
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for sale in csv::Reader::from_reader(text.as_bytes()).deserialize() {
+        let sale: Sale = sale?;                       // A bad row stops us, like float() in Python
         if sale.amount > 100.0 {
-            *by_region.entry(sale.region).or_insert(0) += 1;
+            *counts.entry(sale.region).or_default() += 1;
         }
     }
-
-    let mut top: Vec<_> = by_region.into_iter().collect();
-    top.sort_by(|a, b| b.1.cmp(&a.1));
-    top.truncate(5);
-    top
+    let mut top: Vec<_> = counts.into_iter().collect();
+    top.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));   // Count, then name
+    top.truncate(limit);
+    Ok(top)
 }
+
+let data = "region,amount\nnorth,250\nsouth,80\nnorth,120\nwest,300\n";
+println!("{:?}", top_regions(data, 2)?);              // [("north", 2), ("west", 1)]
+# Ok::<(), csv::Error>(())
 ```
 
-### Global Config / Singleton
+- **Don't write `.flatten()` over a list of `Result`s to make the errors go away.** It drops bad rows and says nothing.
+- **Sort ties on purpose.** `most_common` keeps first-seen order for equal counts. A `HashMap` has no order, so
+  without `then_with` the answer could change from run to run.
+
+### Global Config → `LazyLock`
+
 ```python
-# Python — module-level singleton (common pattern)
-# config.py
-import json
+# Python — load once, on first use
+from functools import cache
 
-class Config:
-    _instance = None
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            with open("config.json") as f:
-                cls._instance.data = json.load(f)
-        return cls._instance
+@cache
+def get_config() -> dict[str, str]:
+    print("loading")
+    return {"host": "db.local"}
 
-config = Config()  # Module-level singleton
+
+print(get_config()["host"])
+print(get_config()["host"])  # "loading" is printed only once
 ```
 
 ```rust
-// Rust — OnceLock for lazy static initialization (Rust 1.70+)
-use std::sync::OnceLock;
-use serde_json::Value;
+// Rust — LazyLock runs its closure on first use (Rust 1.80+)
+use std::sync::LazyLock;
 
-static CONFIG: OnceLock<Value> = OnceLock::new();
-
-fn get_config() -> &'static Value {
-    CONFIG.get_or_init(|| {
-        let data = std::fs::read_to_string("config.json")
-            .expect("Failed to read config");
-        serde_json::from_str(&data)
-            .expect("Failed to parse config")
-    })
+struct Config {
+    host: String,
 }
 
-// Usage anywhere:
-let db_host = get_config()["database"]["host"].as_str().unwrap();
+static CONFIG: LazyLock<Config> = LazyLock::new(|| {
+    println!("loading");
+    Config { host: "db.local".into() }
+});
+
+println!("{}", CONFIG.host);
+println!("{}", CONFIG.host);    // "loading" is printed only once
 ```
+
+If the value is known only at run time, for example from a command-line argument, use `OnceLock` and call `set`.
+Better still, load the config in `main` and pass `&Config` to the functions that need it. That is easier to test, in both languages.
 
 ***
 
-## Essential Crates for Python Developers
+## Top 10 Habits to Build
 
-### Data Processing & Serialization
+1. **Use `match` on enums instead of `isinstance()`.** Add a variant, and the compiler lists every place to update ([Ch. 8](ch08-enums-and-pattern-matching.md)).
+2. **Let the compiler guide you.** Read the whole error message. It often contains the fix.
+3. **Prefer `&str` over `String` in parameters.** A literal works as it is, and a `String` works as `&my_string`.
+4. **Use iterators instead of index loops.** `for item in &items` cannot go out of bounds.
+5. **Embrace `Option` and `Result`.** Use `?`, `map` and `unwrap_or_else` before `.unwrap()` ([Ch. 10](ch10-error-handling.md)).
+6. **Derive traits.** `#[derive(Debug, Clone, PartialEq)]` suits most data structs and makes them easy to test.
+7. **Run `cargo clippy` every day.** It teaches idioms while you work.
+8. **Don't fight the borrow checker.** If you keep losing, change who owns the data ([Ch. 6](ch06-ownership-and-borrowing.md)).
+9. **Use enums for states.** Not a string and three booleans that can contradict each other.
+10. **Clone first, optimize later.** A `.clone()` while learning is fine. Remove it when profiling shows a need.
 
-| Task | Python | Rust Crate | Notes |
-|------|--------|-----------|-------|
-| JSON | `json` | `serde_json` | Type-safe serialization |
-| CSV | `csv`, `pandas` | `csv` | Streaming, low memory |
-| YAML | `pyyaml` | `serde_yaml` | Config files |
-| TOML | `tomllib` | `toml` | Config files |
-| Data validation | `pydantic` | `serde` + custom | Compile-time validation |
-| Date/time | `datetime` | `chrono` | Full timezone support |
-| Regex | `re` | `regex` | Very fast |
-| UUID | `uuid` | `uuid` | Same concept |
-
-### Web & Network
-
-| Task | Python | Rust Crate | Notes |
-|------|--------|-----------|-------|
-| HTTP client | `requests` | `reqwest` | Async-first |
-| Web framework | `FastAPI`/`Flask` | `axum` / `actix-web` | Very fast |
-| WebSocket | `websockets` | `tokio-tungstenite` | Async |
-| gRPC | `grpcio` | `tonic` | Full support |
-| Database (SQL) | `sqlalchemy` | `sqlx` / `diesel` | Compile-time checked SQL |
-| Redis | `redis-py` | `redis` | Async support |
-
-### CLI & System
-
-| Task | Python | Rust Crate | Notes |
-|------|--------|-----------|-------|
-| CLI args | `argparse`/`click` | `clap` | Derive macros |
-| Colored output | `colorama` | `colored` | Terminal colors |
-| Progress bar | `tqdm` | `indicatif` | Same UX |
-| File watching | `watchdog` | `notify` | Cross-platform |
-| Logging | `logging` | `tracing` | Structured, async-ready |
-| Env vars | `os.environ` | `std::env` + `dotenvy` | .env support |
-| Subprocess | `subprocess` | `std::process::Command` | Built-in |
-| Temp files | `tempfile` | `tempfile` | Same name! |
-
-### Testing
-
-| Task | Python | Rust Crate | Notes |
-|------|--------|-----------|-------|
-| Test framework | `pytest` | Built-in + `rstest` | `cargo test` |
-| Mocking | `unittest.mock` | `mockall` | Trait-based |
-| Property testing | `hypothesis` | `proptest` | Similar API |
-| Snapshot testing | `syrupy` | `insta` | Snapshot approval |
-| Benchmarking | `pytest-benchmark` | `criterion` | Statistical |
-| Code coverage | `coverage.py` | `cargo-tarpaulin` | LLVM-based |
-
-***
-
-## Incremental Adoption Strategy
-
-```mermaid
-flowchart TB
-    A["1️⃣ Profile Python<br/>(find hotspots)"] --> B["2️⃣ Write Rust Extension<br/>(PyO3 + maturin)"]
-    B --> C["3️⃣ Replace Python Call<br/>(same API)"]
-    C --> D["4️⃣ Expand Gradually<br/>(more functions)"]
-    D --> E{"Full rewrite<br/>worth it?"}
-    E -->|Yes| F["Pure Rust🦀"]
-    E -->|No| G["Hybrid🐍+🦀"]
-    style A fill:#ffeeba
-    style B fill:#fff3cd
-    style C fill:#d4edda
-    style D fill:#d4edda
-    style F fill:#c3e6cb
-    style G fill:#c3e6cb
-```
-
-> 📌 **See also**: [Ch. 19 — Unsafe Rust and FFI](ch19-unsafe-rust-and-ffi.md) covers the low-level FFI details needed for PyO3 bindings.
-
-### Step 1: Identify Hotspots
+Habit 9 deserves an example. Here a connection *cannot* have a session while it is closed:
 
 ```python
-# Profile your Python code first
-import cProfile
-cProfile.run('main()')  # Find the CPU-intensive functions
+# Python — one class per state, joined in a union
+from dataclasses import dataclass
 
-# Or use py-spy for sampling profiler:
-# py-spy top --pid <python-pid>
-# py-spy record -o profile.svg -- python main.py
+
+@dataclass(frozen=True)
+class Closed:
+    pass
+
+
+@dataclass(frozen=True)
+class Open:
+    session: int
+
+
+type Connection = Closed | Open
+
+
+def describe(connection: Connection) -> str:
+    match connection:
+        case Closed():
+            return "closed"
+        case Open(session):
+            return f"open, session {session}"
+
+
+print(describe(Open(7)))  # open, session 7
 ```
-
-### Step 2: Write Rust Extension for Hotspot
-
-```bash
-# Create a Rust extension with maturin
-cd my_python_project
-maturin init --bindings pyo3
-
-# Write the hot function in Rust (see PyO3 section above)
-# Build and install:
-maturin develop --release
-```
-
-### Step 3: Replace Python Call with Rust Call
-
-```python
-# Before:
-result = python_hot_function(data)  # Slow
-
-# After:
-import my_rust_extension
-result = my_rust_extension.hot_function(data)  # Fast!
-
-# Same API, same tests, 10-100x faster
-```
-
-### Step 4: Expand Gradually
 
 ```rust
-Week 1-2: Replace one CPU-bound function with Rust
-Week 3-4: Replace data parsing/validation layer
-Month 2:  Replace core data pipeline
-Month 3+: Consider full Rust rewrite if benefits justify it
-
-Key principle: keep Python for orchestration, use Rust for computation.
-```
-
----
-
-## 💼 Case Study: Accelerating a Data Pipeline with PyO3
-
-A fintech startup has a Python data pipeline that processes 2GB of daily transaction CSV files. The critical bottleneck is a validation + transformation step:
-
-```python
-# Python — the slow part (~12 minutes for 2GB)
-import csv
-from decimal import Decimal
-from datetime import datetime
-
-def validate_and_transform(filepath: str) -> list[dict]:
-    results = []
-    with open(filepath) as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            # Parse and validate each field
-            amount = Decimal(row["amount"])
-            if amount < 0:
-                raise ValueError(f"Negative amount: {amount}")
-            date = datetime.strptime(row["date"], "%Y-%m-%d")
-            category = categorize(row["merchant"])  # String matching, ~50 rules
-
-            results.append({
-                "amount_cents": int(amount * 100),
-                "date": date.isoformat(),
-                "category": category,
-                "merchant": row["merchant"].strip().lower(),
-            })
-    return results
-# ~12 minutes for 15M rows. Tried pandas — got to ~8 minutes but 6GB RAM.
-```
-
-**Step 1**: Profile and identify the hotspot (CSV parsing + Decimal conversion + string matching = 95% of time).
-
-**Step 2**: Write the Rust extension:
-
-```rust
-// src/lib.rs — PyO3 extension
-use pyo3::prelude::*;
-use pyo3::types::PyList;
-use std::fs::File;
-use std::io::BufReader;
-
-#[derive(Debug)]
-struct Transaction {
-    amount_cents: i64,
-    date: String,
-    category: String,
-    merchant: String,
+// Rust — one enum, the data sits inside the variant
+enum Connection {
+    Closed,
+    Open { session: u32 },
 }
 
-fn categorize(merchant: &str) -> &'static str {
-    // Aho-Corasick or simple rules — compiled once, blazing fast
-    if merchant.contains("amazon") { "shopping" }
-    else if merchant.contains("uber") || merchant.contains("lyft") { "transport" }
-    else if merchant.contains("starbucks") { "food" }
-    else { "other" }
-}
-
-#[pyfunction]
-fn process_transactions(path: &str) -> PyResult<Vec<(i64, String, String, String)>> {
-    let file = File::open(path).map_err(|e| pyo3::exceptions::PyIOError::new_err(e.to_string()))?;
-    let mut reader = csv::Reader::from_reader(BufReader::new(file));
-
-    let mut results = Vec::with_capacity(15_000_000); // Pre-allocate
-
-    for record in reader.records() {
-        let record = record.map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-        let amount_str = &record[0];
-        let amount_cents = parse_amount_cents(amount_str)?;  // Your custom parser (no Decimal needed)
-        let date = &record[1];  // Already in ISO format, just validate
-        let merchant = record[2].trim().to_lowercase();
-        let category = categorize(&merchant).to_string();
-
-        results.push((amount_cents, date.to_string(), category, merchant));
+fn describe(connection: &Connection) -> String {
+    match connection {
+        Connection::Closed => "closed".to_string(),
+        Connection::Open { session } => format!("open, session {session}"),
     }
-    Ok(results)
 }
 
-#[pymodule]
-fn fast_pipeline(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(process_transactions, m)?)?;
-    Ok(())
+println!("{}", describe(&Connection::Open { session: 7 }));   // open, session 7
+println!("{}", describe(&Connection::Closed));                // closed
+```
+
+***
+
+## Common Pitfalls and Solutions
+
+| Mistake | Why it hurts | Fix |
+|---------|-----|-----|
+| `.unwrap()` everywhere | Panics at run time | `?` or `match` |
+| `String` parameters | Callers must give it away or clone | `&str` |
+| `for i in 0..items.len()` | Extra checks, easy to get wrong | `for item in &items` |
+| `""` or `-1` for "not found" | The caller can forget to check | `Option<T>` |
+| `.clone()` to silence every error | Hides unclear ownership | Borrow, or move once |
+| Giant `main()` | Hard to test | Move the logic to `lib.rs` |
+| `Rc<RefCell<T>>` as a first idea | Moves borrow errors to run time | One owner, pass `&mut` ([Ch. 15](ch15-lifetimes-and-smart-pointers.md)) |
+
+### Pitfall 1: Changing a List While Looping
+
+Python lets you append to a list while you loop over it, and may never stop. Rust refuses:
+
+```rust,compile_fail,E0502
+let mut items = vec![1, 2, 3, 4, 5];
+for item in &items {
+    if *item > 3 {
+        items.push(*item * 2);      // ❌ items is borrowed by the loop
+    }
 }
 ```
 
-**Step 3**: Replace one line in Python:
+Collect the changes first, then apply them. To *remove* items, use `retain`:
 
-```python
-# Before:
-results = validate_and_transform("transactions.csv")  # 12 minutes
+```rust
+let mut items = vec![1, 2, 3, 4, 5];
+let extra: Vec<i32> = items.iter().filter(|x| **x > 3).map(|x| x * 2).collect();
+items.extend(extra);
+println!("{items:?}");              // [1, 2, 3, 4, 5, 8, 10]
 
-# After:
-import fast_pipeline
-results = fast_pipeline.process_transactions("transactions.csv")  # 45 seconds
-
-# Same Python orchestration, same tests, same deployment
-# Just one function replaced
+let mut numbers = vec![1, 2, 3, 4, 5];
+numbers.retain(|n| n % 2 == 1);     // Keep the odd ones
+println!("{numbers:?}");            // [1, 3, 5]
 ```
 
-**Results**:
-| Metric | Python (csv + Decimal) | Rust (PyO3 + csv crate) |
-|--------|----------------------|------------------------|
-| Time (2GB / 15M rows) | 12 minutes | 45 seconds |
-| Peak memory | 6GB (pandas) / 2GB (csv) | 200MB |
-| Lines changed in Python | — | 1 (import + call) |
-| Rust code written | — | ~60 lines |
-| Tests passing | 47/47 | 47/47 (unchanged) |
+### Pitfall 2: "Where's My REPL?"
 
-> **Key lesson**: You don't need to rewrite your whole application. Find the 5% of code that takes 95% of the time, rewrite that in Rust with PyO3, and keep everything else in Python. The team went from "we need to add more servers" to "one server is enough."
+Rust has no official REPL. These come close:
 
----
+- The [Rust Playground](https://play.rust-lang.org/) for a quick experiment in the browser.
+- `evcxr`, a community REPL (`cargo install evcxr_repl`).
+- A small test with `dbg!`, run with `cargo test playground -- --nocapture`. Without `--nocapture`, Cargo hides the output of passing tests.
+
+```rust
+let words: Vec<String> = "hello world".split(' ').map(|w| w.to_uppercase()).collect();
+dbg!(&words);        // Prints the file, the line, the expression and its value
+```
+
+***
+
+## `cargo clippy` Beside `ruff`
+
+| Task | Python | Rust |
+|---|---|---|
+| Lint | `uv run ruff check` | `cargo clippy` |
+| Fix what is safe to fix | `uv run ruff check --fix` | `cargo clippy --fix` |
+| Format | `uv run ruff format` | `cargo fmt` |
+| Check types | `uv run ty check` | `cargo check` |
+| Fail the CI build on a warning | `uv run ruff check` | `cargo clippy --all-targets -- -D warnings` |
+| Silence one finding | `# noqa: F401` | `#[expect(clippy::too_many_arguments)]` |
+
+`#[expect]` is better than `#[allow]`: it warns you when the finding is gone and the line is no longer needed.
+
+You can choose rules per project, much like `[tool.ruff.lint]` in `pyproject.toml`:
+
+```toml
+# Cargo.toml
+[lints.clippy]
+unwrap_used = "warn"      # Tell me about every .unwrap()
+dbg_macro = "warn"        # ...and about every forgotten dbg!()
+```
+
+Clippy knows Python habits well. It suggests the second line for the first in each pair:
+
+```rust
+let items = vec![1, 2, 3];
+
+let empty = items.len() == 0;       // clippy: len_zero
+let empty = items.is_empty();
+
+for i in 0..items.len() { println!("{}", items[i]); }     // clippy: needless_range_loop
+for item in &items { println!("{item}"); }
+# let _ = empty;
+```
+
+***
 
 ## Exercises
 
 <details>
-<summary><strong>🏋️ Exercise: Migration Decision Matrix</strong> (click to expand)</summary>
+<summary><strong>🏋️ Exercise: Code Review Checklist</strong> (click to expand)</summary>
 
-**Challenge**: You have a Python web application with these components. For each one, decide: **Keep in Python**, **Rewrite in Rust**, or **PyO3 bridge**. Justify each choice.
+**Challenge**: A Python developer wrote this Rust code. It works. Find five improvements:
 
-1. Flask route handlers (request parsing, JSON responses)
-2. Image thumbnail generation (CPU-bound, processes 10k images/day)
-3. Database ORM queries (SQLAlchemy)
-4. CSV parser for 2GB financial files (runs nightly)
-5. Admin dashboard (Jinja2 templates)
+```rust
+fn get_name(names: Vec<String>, index: i32) -> String {
+    if index >= 0 && (index as usize) < names.len() {
+        return names[index as usize].clone();
+    } else {
+        return String::from("");
+    }
+}
+
+fn main() {
+    let mut result = String::from("");
+    let names = vec!["Alice".to_string(), "Bob".to_string()];
+    result = get_name(names.clone(), 0);
+    println!("{}", result);
+}
+```
 
 <details>
 <summary>🔑 Solution</summary>
 
-| Component | Decision | Rationale |
-|---|---|---|
-| Flask route handlers | 🐍 Keep Python | I/O-bound, framework-heavy, low benefit from Rust |
-| Image thumbnail generation | 🦀 PyO3 bridge | CPU-bound hot path, keep Python API, Rust internals |
-| Database ORM queries | 🐍 Keep Python | SQLAlchemy is mature, queries are I/O-bound |
-| CSV parser (2GB) | 🦀 PyO3 bridge or full Rust | CPU + memory bound, Rust's zero-copy parsing shines |
-| Admin dashboard | 🐍 Keep Python | UI/template code, no performance concern |
+1. Take `&[String]`, not `Vec<String>`: the function only looks.
+2. Use `usize` for the index, so it cannot be negative.
+3. Return `Option<&str>` instead of an empty string.
+4. Use `.get()` instead of checking the bounds by hand.
+5. Pass a reference in `main`, so there is nothing to clone.
 
-**Key takeaway**: The migration sweet spot is CPU-bound, performance-critical code that has a clean boundary. Don't rewrite glue code or I/O-bound handlers — the gains don't justify the cost.
+```rust
+fn get_name(names: &[String], index: usize) -> Option<&str> {
+    names.get(index).map(|name| name.as_str())
+}
+
+fn main() {
+    let names = vec!["Alice".to_string(), "Bob".to_string()];
+    match get_name(&names, 0) {
+        Some(name) => println!("{name}"),     // Alice
+        None => println!("Not found"),
+    }
+}
+```
+
+Bonus: the tools find two more. `cargo clippy` flags the needless `return`s, and the compiler warns that the first value of `result` is never read.
+
+**Key takeaway**: Borrow when you only look, and let the return type say "maybe nothing".
 
 </details>
 </details>
 
 ***
-
-

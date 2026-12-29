@@ -45,8 +45,8 @@
 # Part V — Rust and Python Together
 
 - [19. Calling Rust from Python](ch19-unsafe-rust-and-ffi.md)
-- [20. Migration Patterns](ch20-migration-patterns.md)
-- [21. Best Practices](ch21-best-practices.md)
+- [20. Idiomatic Rust for Python Developers](ch20-migration-patterns.md)
+- [21. Migrating a Python Project](ch21-best-practices.md)
 
 ---
 
