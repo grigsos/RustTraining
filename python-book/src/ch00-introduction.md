@@ -145,8 +145,8 @@ systems language with compile-time memory safety.
 
 #### 22. Capstone Project: CLI Task Manager 🔴
 - [The Project: `rustdo`](ch22-capstone-project.md#the-project-rustdo)
-- [Data Model, Storage, Commands, Business Logic](ch22-capstone-project.md#step-1-define-the-data-model-ch-3-6-10-11)
-- [Tests and Stretch Goals](ch22-capstone-project.md#step-7-tests-ch-14)
+- [Data Model, Storage, Commands, Business Logic](ch22-capstone-project.md#step-1-define-the-data-model-ch-7-8-12-13)
+- [Tests and Stretch Goals](ch22-capstone-project.md#step-6-tests-ch-16)
 
 ---
 

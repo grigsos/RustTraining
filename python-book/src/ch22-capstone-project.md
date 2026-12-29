@@ -5,16 +5,20 @@
 >
 > **Difficulty:** 🔴 Advanced
 
-This capstone project exercises concepts from every major chapter:
-- **Ch. 3**: Types and variables (structs, enums)
-- **Ch. 5**: Collections (`Vec`, `HashMap`)
-- **Ch. 6**: Enums and pattern matching (task status, commands)
-- **Ch. 7**: Ownership and borrowing (passing references)
-- **Ch. 9**: Error handling (`Result`, `?`, custom errors)
-- **Ch. 10**: Traits (`Display`, `FromStr`)
-- **Ch. 11**: Type conversions (`From`, `TryFrom`)
-- **Ch. 12**: Iterators and closures (filtering, mapping)
-- **Ch. 8**: Modules (organized project structure)
+This capstone project uses concepts from most of the book:
+- **Ch. 2**: Cargo (`cargo new`, `cargo add`, `cargo run`)
+- **Ch. 3 and 4**: Types, variables and strings
+- **Ch. 5**: Control flow and functions
+- **Ch. 6**: Ownership and borrowing (passing references)
+- **Ch. 7**: Structs and methods (`Task`, `Task::new`)
+- **Ch. 8**: Enums and pattern matching (priorities, commands)
+- **Ch. 9**: Collections (`Vec`)
+- **Ch. 10**: Error handling (`Result`, `?`)
+- **Ch. 11**: Crates and modules (`serde`, one file per job)
+- **Ch. 12**: Traits (`Display`, derives)
+- **Ch. 13**: Type conversions (`FromStr`, `.into()`)
+- **Ch. 14**: Closures and iterators (filtering, mapping)
+- **Ch. 16**: Testing
 
 ***
 
@@ -25,37 +29,39 @@ A command-line task manager (like Python's `todo.txt` tools) that stores tasks i
 ### Python Equivalent (what you'd write in Python)
 
 ```python
-#!/usr/bin/env python3
 """A simple CLI task manager — the Python version."""
 import json
-import sys
-from pathlib import Path
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum  # Python 3.11+
+from pathlib import Path
 
 TASK_FILE = Path.home() / ".rustdo.json"
 
-class Priority(Enum):
+class Priority(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
 
+def now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+@dataclass
 class Task:
-    def __init__(self, id: int, title: str, priority: Priority, done: bool = False):
-        self.id = id
-        self.title = title
-        self.priority = priority
-        self.done = done
-        self.created = datetime.now().isoformat()
+    id: int
+    title: str
+    priority: Priority
+    done: bool = False
+    created: str = field(default_factory=now)
 
 def load_tasks() -> list[Task]:
     if not TASK_FILE.exists():
         return []
     data = json.loads(TASK_FILE.read_text())
-    return [Task(**t) for t in data]
+    return [Task(**{**t, "priority": Priority(t["priority"])}) for t in data]
 
-def save_tasks(tasks: list[Task]):
-    TASK_FILE.write_text(json.dumps([t.__dict__ for t in tasks], indent=2))
+def save_tasks(tasks: list[Task]) -> None:
+    TASK_FILE.write_text(json.dumps([asdict(t) for t in tasks], indent=2))
 
 # Commands: add, list, done, remove, stats
 # ... (you know how this goes in Python)
@@ -63,11 +69,56 @@ def save_tasks(tasks: list[Task]):
 
 ### Your Rust Implementation
 
-Build this step-by-step. Each step maps to concepts from specific chapters.
+Build this step-by-step. Each step maps to concepts from specific chapters, and each one
+ends with a `cargo build`, so the compiler can help you early.
 
 ***
 
-## Step 1: Define the Data Model (Ch. 3, 6, 10, 11)
+## Step 0: Create the Project (Ch. 2, 11)
+
+```bash
+cargo new rustdo
+cd rustdo
+cargo add serde --features derive    # derive gives you #[derive(Serialize, Deserialize)]
+cargo add serde_json chrono dirs
+```
+
+`Cargo.toml` now looks like this (`cargo add` writes longer version numbers, which is fine):
+
+```toml
+[package]
+name = "rustdo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+chrono = "0.4"
+dirs = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+```
+
+> **Python equivalent**: This is your `pyproject.toml` with `[project.dependencies]`, and `cargo add` is like `uv add`.
+
+You will create one file per job, all next to the `main.rs` that Cargo made:
+
+```text
+rustdo/
+├── Cargo.toml
+└── src/
+    ├── main.rs       # Step 5: starts the program
+    ├── task.rs       # Step 1: the data model
+    ├── storage.rs    # Step 2: load and save JSON
+    ├── command.rs    # Step 3: parse the arguments
+    └── actions.rs    # Step 4: what each command does
+```
+
+> **⚠️ Cargo only compiles files it knows about.** A new file does nothing until `main.rs` has a
+> `mod` line for it (Ch. 11). Forget the line, and `cargo build` succeeds without looking at your code.
+
+***
+
+## Step 1: Define the Data Model (Ch. 7, 8, 12, 13)
 
 ```rust
 // src/task.rs
@@ -76,7 +127,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use chrono::Local;
 
-/// Task priority — maps to Python's Priority(Enum)
+/// Task priority — maps to Python's Priority(StrEnum)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Priority {
@@ -145,11 +196,14 @@ impl fmt::Display for Task {
 }
 ```
 
-> **Python comparison**: In Python you'd use `@dataclass` + `Enum`. In Rust, `struct` + `enum` + `derive` macros give you serialization, display, and parsing for free.
+> **Python comparison**: In Python you'd use `@dataclass` + `StrEnum`. In Rust, `derive` gives you serialization, copying and comparison for free. `Display` and `FromStr` you write yourself, like `__str__`.
+
+**Checkpoint**: add `mod task;` as the first line of `src/main.rs` and run `cargo build`. Warnings
+such as `never used` are normal until Step 5. Errors are not: fix them before you go on.
 
 ***
 
-## Step 2: Storage Layer (Ch. 9, 7)
+## Step 2: Storage Layer (Ch. 6, 10)
 
 ```rust
 // src/storage.rs
@@ -181,13 +235,20 @@ pub fn save_tasks(tasks: &[Task]) -> Result<(), Box<dyn std::error::Error>> {
     fs::write(&path, json)?;
     Ok(())
 }
+# mod task {
+#     #[derive(serde::Serialize, serde::Deserialize)]
+#     pub struct Task { pub id: u32 }
+# }
+# fn main() {}
 ```
 
-> **Python comparison**: Python uses `Path.read_text()` + `json.loads()`. Rust uses `fs::read_to_string()` + `serde_json::from_str()`. Note the `?` — every error is explicit and propagated.
+> **Python comparison**: Python uses `Path.read_text()` + `json.loads()`. Rust uses `fs::read_to_string()` + `serde_json::from_str()`. Note the `?` — every error is explicit and propagated. The two calls fail with different error types, and `Box<dyn Error>` can hold both (Ch. 10).
+
+**Checkpoint**: add `mod storage;` to `main.rs` and run `cargo build`.
 
 ***
 
-## Step 3: Command Enum (Ch. 6)
+## Step 3: Command Enum (Ch. 8, 13)
 
 ```rust
 // src/command.rs
@@ -212,17 +273,17 @@ impl Command {
                 let title = args.get(1)
                     .ok_or("usage: rustdo add <title> [priority]")?
                     .clone();
-                let priority = args.get(2)
-                    .map(|p| p.parse::<Priority>())
-                    .transpose()
-                    .map_err(|e| e.to_string())?
-                    .unwrap_or(Priority::Medium);
+                let priority = match args.get(2) {
+                    Some(p) => p.parse::<Priority>()?,   // calls our from_str
+                    None => Priority::Medium,
+                };
                 Ok(Command::Add { title, priority })
             }
-            Some("list") => {
-                let show_done = args.get(1).map(|s| s == "--all").unwrap_or(false);
-                Ok(Command::List { show_done })
-            }
+            Some("list") => match args.get(1).map(|s| s.as_str()) {
+                None => Ok(Command::List { show_done: false }),
+                Some("--all") => Ok(Command::List { show_done: true }),
+                Some(other) => Err(format!("unknown option: '{other}' (did you mean --all?)")),
+            },
             Some("done") => {
                 let id: u32 = args.get(1)
                     .ok_or("usage: rustdo done <id>")?
@@ -238,19 +299,31 @@ impl Command {
                 Ok(Command::Remove { id })
             }
             Some("stats") => Ok(Command::Stats),
-            _ => Ok(Command::Help),
+            Some("help") | None => Ok(Command::Help),
+            Some(other) => Err(format!("unknown command: '{other}' (try: rustdo help)")),
         }
     }
 }
+# mod task {
+#     pub enum Priority { Medium }
+#     impl std::str::FromStr for Priority {
+#         type Err = String;
+#         fn from_str(_: &str) -> Result<Self, String> { Ok(Priority::Medium) }
+#     }
+# }
+# fn main() {}
 ```
 
-> **Python comparison**: Python uses `argparse` or `click`. This hand-rolled parser shows how `match` on enum-like patterns replaces Python's if/elif chains. For real projects, use the `clap` crate.
+> **Python comparison**: Python uses `argparse` or `click`. This hand-rolled parser shows how `match` on patterns replaces Python's if/elif chains. For real projects, use the `clap` crate.
+
+**Checkpoint**: add `mod command;` to `main.rs` and run `cargo build`.
 
 ***
 
-## Step 4: Business Logic (Ch. 5, 12, 7)
+## Step 4: Business Logic (Ch. 6, 9, 14)
 
 ```rust
+# mod actions {
 // src/actions.rs
 use crate::task::{Task, Priority};
 use crate::storage;
@@ -258,7 +331,7 @@ use crate::storage;
 pub fn add_task(title: String, priority: Priority) -> Result<(), Box<dyn std::error::Error>> {
     let mut tasks = storage::load_tasks()?;
     let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0) + 1;
-    let task = Task::new(next_id, title.clone(), priority);
+    let task = Task::new(next_id, title, priority);   // title moves into the task
     println!("Added: {task}");
     tasks.push(task);
     storage::save_tasks(&tasks)?;
@@ -268,7 +341,7 @@ pub fn add_task(title: String, priority: Priority) -> Result<(), Box<dyn std::er
 pub fn list_tasks(show_done: bool) -> Result<(), Box<dyn std::error::Error>> {
     let tasks = storage::load_tasks()?;
     let filtered: Vec<&Task> = tasks.iter()
-        .filter(|t| show_done || !t.done)   // Iterator + closure (Ch. 12)
+        .filter(|t| show_done || !t.done)   // Iterator + closure (Ch. 14)
         .collect();
 
     if filtered.is_empty() {
@@ -277,7 +350,7 @@ pub fn list_tasks(show_done: bool) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     for task in &filtered {
-        println!("  {task}");   // Uses Display trait (Ch. 10)
+        println!("  {task}");   // Uses Display trait (Ch. 12)
     }
     println!("\n{} task(s) shown", filtered.len());
     Ok(())
@@ -286,7 +359,7 @@ pub fn list_tasks(show_done: bool) -> Result<(), Box<dyn std::error::Error>> {
 pub fn complete_task(id: u32) -> Result<(), Box<dyn std::error::Error>> {
     let mut tasks = storage::load_tasks()?;
     let task = tasks.iter_mut()
-        .find(|t| t.id == id)                // Iterator::find (Ch. 12)
+        .find(|t| t.id == id)                // Iterator::find (Ch. 14)
         .ok_or(format!("No task with id {id}"))?;
     task.done = true;
     println!("Completed: {task}");
@@ -297,7 +370,7 @@ pub fn complete_task(id: u32) -> Result<(), Box<dyn std::error::Error>> {
 pub fn remove_task(id: u32) -> Result<(), Box<dyn std::error::Error>> {
     let mut tasks = storage::load_tasks()?;
     let len_before = tasks.len();
-    tasks.retain(|t| t.id != id);            // Vec::retain (Ch. 5)
+    tasks.retain(|t| t.id != id);            // Vec::retain (Ch. 9)
     if tasks.len() == len_before {
         return Err(format!("No task with id {id}").into());
     }
@@ -312,7 +385,7 @@ pub fn show_stats() -> Result<(), Box<dyn std::error::Error>> {
     let done = tasks.iter().filter(|t| t.done).count();
     let pending = total - done;
 
-    // Group by priority using iterators (Ch. 12)
+    // Count per priority using iterators (Ch. 14)
     let high = tasks.iter().filter(|t| !t.done && t.priority == Priority::High).count();
     let medium = tasks.iter().filter(|t| !t.done && t.priority == Priority::Medium).count();
     let low = tasks.iter().filter(|t| !t.done && t.priority == Priority::Low).count();
@@ -326,15 +399,39 @@ pub fn show_stats() -> Result<(), Box<dyn std::error::Error>> {
     println!("   🟢 Low:    {low}");
     Ok(())
 }
+# }
+# mod task {
+#     #[derive(PartialEq)]
+#     pub enum Priority { Low, Medium, High }
+#     pub struct Task { pub id: u32, pub title: String, pub priority: Priority, pub done: bool }
+#     impl Task {
+#         pub fn new(id: u32, title: String, priority: Priority) -> Self {
+#             Self { id, title, priority, done: false }
+#         }
+#     }
+#     impl std::fmt::Display for Task {
+#         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}", self.title) }
+#     }
+# }
+# mod storage {
+#     use crate::task::Task;
+#     pub fn load_tasks() -> Result<Vec<Task>, Box<dyn std::error::Error>> { Ok(Vec::new()) }
+#     pub fn save_tasks(_: &[Task]) -> Result<(), Box<dyn std::error::Error>> { Ok(()) }
+# }
+# fn main() {}
 ```
 
-> **Key Rust patterns used**: `iter().map().max()`, `iter().filter().collect()`, `iter_mut().find()`, `retain()`, `iter().filter().count()`. These replace Python's list comprehensions, `next(x for x in ...)`, and `Counter`.
+> **Key Rust patterns used**: `iter().map().max()`, `iter().filter().collect()`, `iter_mut().find()`, `retain()`, `iter().filter().count()`. These replace Python's list comprehensions, `next(x for x in ...)`, and `sum(1 for x in ...)`.
+
+**Checkpoint**: add `mod actions;` to `main.rs` and run `cargo build`.
 
 ***
 
-## Step 5: Wire It Together (Ch. 8)
+## Step 5: Wire It Together (Ch. 8, 11)
 
-```rust
+Replace everything in `main.rs` with this:
+
+```rust,ignore
 // src/main.rs
 mod task;
 mod storage;
@@ -344,12 +441,12 @@ mod actions;
 use command::Command;
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).collect();  // like sys.argv[1:]
     let command = match Command::parse(&args) {
         Ok(cmd) => cmd,
         Err(e) => {
-            eprintln!("Error: {e}");
-            std::process::exit(1);
+            eprintln!("Error: {e}");   // prints to stderr
+            std::process::exit(1);     // like sys.exit(1)
         }
     };
 
@@ -379,15 +476,45 @@ fn print_help() {
     println!("  rustdo done <id>                       Mark task complete");
     println!("  rustdo remove <id>                     Remove a task");
     println!("  rustdo stats                           Show statistics");
+    println!("  rustdo help                            Show this message");
 }
 ```
+
+Now run it. Everything after `--` goes to your program, not to Cargo:
+
+```bash
+$ cargo run -- add "Write Rust" high
+Added: ⬜ 1 [🔴] Write Rust (2026-12-29T20:36:55)
+$ cargo run -- add "Buy milk"
+Added: ⬜ 2 [🟡] Buy milk (2026-12-29T20:36:55)
+$ cargo run -- done 1
+Completed: ✅ 1 [🔴] Write Rust (2026-12-29T20:36:55)
+$ cargo run -- list
+  ⬜ 2 [🟡] Buy milk (2026-12-29T20:36:55)
+
+1 task(s) shown
+```
+
+Titles with spaces need quotes. Without them, the shell sends two words, and `milk` lands in the
+place of the priority:
+
+```bash
+$ cargo run -- add Buy milk
+Error: unknown priority: 'milk' (use low/medium/high)
+```
+
+Want to type `rustdo` instead of `cargo run --`? `cargo install --path .` puts the program on your PATH,
+like `uv tool install .` does for a Python tool.
+
+How the files depend on each other:
 
 ```mermaid
 graph TD
     CLI["main.rs<br/>(CLI entry)"] --> CMD["command.rs<br/>(parse args)"]
-    CMD --> ACT["actions.rs<br/>(business logic)"]
+    CLI --> ACT["actions.rs<br/>(business logic)"]
+    CMD --> TASK["task.rs<br/>(data model)"]
     ACT --> STORE["storage.rs<br/>(JSON persistence)"]
-    ACT --> TASK["task.rs<br/>(data model)"]
+    ACT --> TASK
     STORE --> TASK
     style CLI fill:#d4edda
     style CMD fill:#fff3cd
@@ -398,26 +525,7 @@ graph TD
 
 ***
 
-## Step 6: Cargo.toml Dependencies
-
-```toml
-[package]
-name = "rustdo"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-chrono = "0.4"
-dirs = "5"
-```
-
-> **Python equivalent**: This is your `pyproject.toml` `[project.dependencies]`. `cargo add serde serde_json chrono dirs` is like `pip install`.
-
-***
-
-## Step 7: Tests (Ch. 14)
+## Step 6: Tests (Ch. 16)
 
 ```rust
 // src/task.rs — add at the bottom
@@ -462,7 +570,13 @@ mod tests {
 Once you have the basic version working, try these enhancements:
 
 1. **Add `clap` for argument parsing** — Replace the hand-rolled parser with `clap`'s derive macros:
-   ```rust
+   ```bash
+   cargo add clap --features derive
+   ```
+   ```rust,ignore
+   use clap::Parser;
+   use crate::task::Priority;
+
    #[derive(Parser)]
    enum Command {
        Add { title: String, #[arg(default_value = "medium")] priority: Priority },
@@ -470,6 +584,11 @@ Once you have the basic version working, try these enhancements:
        Done { id: u32 },
        Remove { id: u32 },
        Stats,
+   }
+
+   fn main() {
+       let command = Command::parse();   // Prints help and exits by itself on bad input
+       // ... then the same match as before, without Help (clap prints it)
    }
    ```
 
@@ -479,7 +598,7 @@ Once you have the basic version working, try these enhancements:
 
 4. **Add tags/categories** — Use `Vec<String>` for tags and filter with `.iter().any()`.
 
-5. **Make it a library + binary** — Split into `lib.rs` + `main.rs` so the logic is reusable (Ch. 8 module pattern).
+5. **Make it a library + binary** — Split into `lib.rs` + `main.rs` so the logic is reusable (Ch. 11 module pattern).
 
 ***
 
@@ -487,17 +606,19 @@ Once you have the basic version working, try these enhancements:
 
 | Chapter | Concept | Where It Appeared |
 |---------|---------|-------------------|
-| Ch. 3 | Types and variables | `Task` struct fields, `u32`, `String`, `bool` |
-| Ch. 5 | Collections | `Vec<Task>`, `retain()`, `push()` |
-| Ch. 6 | Enums + match | `Priority`, `Command`, exhaustive matching |
-| Ch. 7 | Ownership + borrowing | `&[Task]` vs `Vec<Task>`, `&mut` for completion |
-| Ch. 8 | Modules | `mod task; mod storage; mod command; mod actions;` |
-| Ch. 9 | Error handling | `Result<T, E>`, `?` operator, `.ok_or()` |
-| Ch. 10 | Traits | `Display`, `FromStr`, `Serialize`, `Deserialize` |
-| Ch. 11 | From/Into | `FromStr` for Priority, `.into()` for error conversion |
-| Ch. 12 | Iterators | `filter`, `map`, `find`, `count`, `collect` |
-| Ch. 14 | Testing | `#[test]`, `#[cfg(test)]`, assertion macros |
+| Ch. 2 | Cargo | `cargo new`, `cargo add`, `cargo run -- ...` |
+| Ch. 3, 4 | Types and strings | `u32`, `bool`, `String` vs `&str`, `format!` |
+| Ch. 6 | Ownership + borrowing | `&[Task]` vs `Vec<Task>`, `iter_mut()` for completion |
+| Ch. 7 | Structs + methods | `Task`, `Task::new()` |
+| Ch. 8 | Enums + match | `Priority`, `Command`, exhaustive matching |
+| Ch. 9 | Collections | `Vec<Task>`, `retain()`, `push()` |
+| Ch. 10 | Error handling | `Result<T, E>`, `?` operator, `.ok_or()` |
+| Ch. 11 | Crates + modules | `serde`, `mod task;`, `use crate::task::Task` |
+| Ch. 12 | Traits | `Display`, `Serialize`, `Deserialize` |
+| Ch. 13 | Type conversions | `FromStr` for Priority, `.into()` for error conversion |
+| Ch. 14 | Closures + iterators | `filter`, `map`, `find`, `count`, `collect` |
+| Ch. 16 | Testing | `#[test]`, `#[cfg(test)]`, assertion macros |
 
-> 🎓 **Congratulations!** If you've built this project, you've used every major Rust concept covered in this book. You're no longer a Python developer learning Rust — you're a Rust developer who also knows Python.
+> 🎓 **Congratulations!** If you've built this project, you've used most of the core Rust in this book in one real program. Generics, lifetimes and concurrency are waiting for your next one. You're no longer only a Python developer learning Rust: you've built and tested a Rust tool of your own.
 
 ***
