@@ -1,20 +1,23 @@
 ## Type Conversions in Rust
 
-> **What you'll learn:** `From` and `Into` traits for zero-cost type conversions, `TryFrom` for fallible conversions,
-> how `impl From<A> for B` auto-generates `Into`, and string conversion patterns.
+> **What you'll learn:** The `From` and `Into` traits for conversions that always work, `TryFrom` for conversions that can fail,
+> `FromStr` and `parse` for text, how `?` uses `From` to convert errors, and how to choose between them.
 >
 > **Difficulty:** 🟡 Intermediate
 
 Python handles type conversions with constructor calls (`int("42")`, `str(42)`,
-`float("3.14")`). Rust uses the `From` and `Into` traits for type-safe conversions.
+`float("3.14")`). Rust uses a small family of traits instead. Which one you pick tells the
+caller whether the conversion can fail.
 
 ### Python Type Conversion
 ```python
 # Python — explicit constructors for conversion
+from typing import Self
+
 x = int("42")           # str → int (can raise ValueError)
 s = str(42)             # int → str
 f = float("3.14")       # str → float
-lst = list((1, 2, 3))   # tuple → list
+lst = list("abc")       # str → list
 
 # Custom conversion via __init__ or class methods
 class Celsius:
@@ -22,7 +25,7 @@ class Celsius:
         self.temp = temp
 
     @classmethod
-    def from_fahrenheit(cls, f: float) -> "Celsius":
+    def from_fahrenheit(cls, f: float) -> Self:
         return cls((f - 32.0) * 5.0 / 9.0)
 
 c = Celsius.from_fahrenheit(212.0)  # 100.0°C
@@ -30,8 +33,8 @@ c = Celsius.from_fahrenheit(212.0)  # 100.0°C
 
 ### Rust From/Into
 ```rust
-// Rust — From trait defines conversions
-// Implementing From<T> gives you Into<U> automatically!
+// Rust — the From trait defines conversions
+// Implementing From gives you Into automatically!
 
 struct Celsius(f64);
 struct Fahrenheit(f64);
@@ -44,21 +47,21 @@ impl From<Fahrenheit> for Celsius {
 
 // Now both work:
 let c1 = Celsius::from(Fahrenheit(212.0));    // Explicit From
-let c2: Celsius = Fahrenheit(212.0).into();   // Into (automatically derived)
+let c2: Celsius = Fahrenheit(212.0).into();   // Into (you get it for free)
+println!("{} {}", c1.0, c2.0);                // 100 100
 
-// String conversions:
-let s: String = String::from("hello");         // &str → String
-let s: String = "hello".to_string();           // Same thing
-let s: String = "hello".into();                // Also works (From is implemented)
-
-let num: i64 = 42i32.into();                   // i32 → i64 (lossless, so From exists)
-// let small: i32 = 42i64.into();              // ❌ i64 → i32 might lose data — no From
-
-// For fallible conversions, use TryFrom:
-let n: Result<i32, _> = "42".parse();          // str → i32 (might fail)
-let n: i32 = "42".parse().unwrap();            // Panic if not a number
-let n: i32 = "42".parse()?;                    // Propagate error with ?
+// The standard library implements From for many of its own types:
+let s = String::from("hello");                // &str → String
+let s: String = "hello".into();               // Same thing
+let num: i64 = 42_i32.into();                 // i32 → i64 (always fits, so From exists)
+// let small: i32 = 42_i64.into();            // ❌ i64 → i32 might not fit — no From
 ```
+
+`into()` needs to know its target. That is why `c2`, `s` and `num` have a type written after the name:
+"convert this into *what*?" With `Celsius::from(...)` the target is already there.
+
+Both take the value by ownership. After `let c: Celsius = f.into();`, `f` has moved and is gone,
+unless its type is `Copy`, like the numbers.
 
 ### The From/Into Relationship
 
@@ -76,10 +79,11 @@ flowchart TB
 
 ### When to Use From/Into
 
-```rust
-// Implement From<T> for your types to enable ergonomic API design:
+`From` lets a function accept several types, where a Python function would take `int | UserId` and
+check with `isinstance`:
 
-#[derive(Debug)]
+```rust
+// Rust — accept anything that converts into a UserId
 struct UserId(i64);
 
 impl From<i64> for UserId {
@@ -88,126 +92,203 @@ impl From<i64> for UserId {
     }
 }
 
-// Now functions can accept anything convertible to UserId:
-fn find_user(id: impl Into<UserId>) -> Option<String> {
-    let user_id = id.into();
-    // ... lookup logic
-    Some(format!("User #{:?}", user_id))
+fn find_user(id: impl Into<UserId>) -> String {
+    let user_id: UserId = id.into();
+    format!("User #{}", user_id.0)
 }
 
-find_user(42i64);              // ✅ i64 auto-converts to UserId
-find_user(UserId(42));         // ✅ UserId stays as-is
+println!("{}", find_user(42));           // ✅ i64 → UserId
+println!("{}", find_user(UserId(42)));   // ✅ every type has a From for itself
 ```
+
+Don't do this everywhere. If callers only ever have a `UserId`, take a `UserId`. And if mixing up plain
+numbers is the bug you want to prevent (Ch. 7), don't write the `From<i64>` at all.
 
 ***
 
 ## TryFrom — Fallible Conversions
 
-Not all conversions can succeed. Python raises exceptions; Rust uses `TryFrom` which returns a `Result`:
+Not all conversions can succeed. Python raises exceptions; Rust uses `TryFrom`, which returns a `Result`:
 
 ```python
 # Python — fallible conversions raise exceptions
-try:
-    port = int("not_a_number")   # ValueError
-except ValueError as e:
-    print(f"Invalid: {e}")
-
-# Custom validation in __init__
 class Port:
     def __init__(self, value: int):
         if not (1 <= value <= 65535):
-            raise ValueError(f"Invalid port: {value}")
+            raise ValueError(f"invalid port: {value}")
         self.value = value
 
-try:
-    p = Port(99999)  # ValueError at runtime
-except ValueError:
-    pass
+for number in (8080, 0, 99999):
+    try:
+        print(f"ok: {Port(number).value}")
+    except ValueError as e:
+        print(f"error: {e}")
 ```
 
 ```rust
-use std::num::ParseIntError;
-
-// TryFrom for built-in types
-let n: Result<i32, ParseIntError> = "42".try_into();   // Ok(42)
-let n: Result<i32, ParseIntError> = "bad".try_into();  // Err(...)
-
-// Custom TryFrom for validation
-#[derive(Debug)]
+// Rust — fallible conversions return a Result
 struct Port(u16);
 
-#[derive(Debug)]
-enum PortError {
-    Zero,
-}
+impl TryFrom<i64> for Port {
+    type Error = String;            // You choose the error type
 
-impl TryFrom<u16> for Port {
-    type Error = PortError;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        match value {
-            0 => Err(PortError::Zero),
-            1..=65535 => Ok(Port(value)),
+    fn try_from(value: i64) -> Result<Self, Self::Error> {
+        match u16::try_from(value) {                // the standard library's own TryFrom
+            Ok(n) if n > 0 => Ok(Port(n)),
+            _ => Err(format!("invalid port: {value}")),
         }
     }
 }
 
-impl std::fmt::Display for PortError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            PortError::Zero => write!(f, "port cannot be zero"),
-        }
+for number in [8080, 0, 99999] {
+    match Port::try_from(number) {
+        Ok(port) => println!("ok: {}", port.0),   // ok: 8080
+        Err(e) => println!("error: {e}"),         // error: invalid port: 0, then 99999
     }
 }
-
-// Usage:
-let p: Result<Port, _> = 8080u16.try_into();   // Ok(Port(8080))
-let p: Result<Port, _> = 0u16.try_into();       // Err(PortError::Zero)
 ```
 
-> **Python → Rust mental model**: `TryFrom` = `__init__` that validates and can fail. But instead of raising an exception, it returns `Result` — so callers **must** handle the error case.
+`TryFrom` gives you `try_into()` for free, just as `From` gives you `into()`. For numbers, the
+standard library has already written it:
+
+```rust
+use std::num::TryFromIntError;
+
+let fits: Result<u8, TryFromIntError> = 200_i64.try_into();      // Ok(200)
+let too_big: Result<u8, TryFromIntError> = 300_i64.try_into();   // Err(...)
+println!("{fits:?} {}", too_big.is_err());                       // Ok(200) true
+
+println!("{}", 300_i64 as u8);    // 44 ⚠️ `as` never fails, it cuts bits off (Ch. 3)
+```
+
+> **Python → Rust mental model**: `TryFrom` = `__init__` that validates and can fail. But instead of raising an exception, it returns a `Result`, so callers can't get at the value without dealing with the error case.
 
 ***
 
 ## String Conversion Patterns
 
-Strings are the most common source of conversion confusion for Python developers:
+Strings are the most common source of conversion confusion for Python developers.
+Start with the everyday ones:
 
 ```rust
 // String → &str (borrowing, free)
 let s = String::from("hello");
-let r: &str = &s;              // Automatic Deref coercion
-let r: &str = s.as_str();     // Explicit
+let r: &str = &s;               // Automatic
+let r: &str = s.as_str();       // Explicit
 
-// &str → String (allocating, costs memory)
-let r: &str = "hello";
-let s1 = String::from(r);     // From trait
-let s2 = r.to_string();       // ToString trait (via Display)
-let s3: String = r.into();    // Into trait
+// &str → String (makes a copy) — all three do the same
+let s1 = String::from(r);
+let s2 = r.to_string();
+let s3: String = r.into();
 
 // Number → String
-let s = 42.to_string();       // "42" — like Python's str(42)
-let s = format!("{:.2}", 3.14); // "3.14" — like Python's f"{3.14:.2f}"
+let s = 42.to_string();         // "42" — like Python's str(42)
+let s = format!("{:.2}", 2.5);  // "2.50" — like Python's f"{2.5:.2f}"
+```
 
-// String → Number
-let n: i32 = "42".parse().unwrap();       // like Python's int("42")
-let f: f64 = "3.14".parse().unwrap();     // like Python's float("3.14")
+### Text to Number: parse
 
-// Custom types → String (implement Display)
-use std::fmt;
+Going from text to a number can fail, so you might reach for `try_into()`. That does not compile:
 
-struct Point { x: f64, y: f64 }
+```rust,compile_fail,E0277
+let n: i32 = "42".try_into().unwrap();   // ❌ i32 has no TryFrom<&str>
+```
 
-impl fmt::Display for Point {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "({}, {})", self.x, self.y)
+Text has its own method, `parse`:
+
+```python
+# Python — int() raises on bad input
+for text in ("42", "4x2"):
+    try:
+        print(int(text) * 2)
+    except ValueError as e:
+        print(f"error: {e}")   # invalid literal for int() with base 10: '4x2'
+```
+
+```rust
+// Rust — parse() returns a Result
+for text in ["42", "4x2"] {
+    match text.parse::<i32>() {              // ::<i32> says what to parse into
+        Ok(n) => println!("{}", n * 2),
+        Err(e) => println!("error: {e}"),    // invalid digit found in string
     }
 }
 
-let p = Point { x: 1.0, y: 2.0 };
-println!("{p}");                // (1, 2) — like Python's __str__
-let s = p.to_string();         // Also works! Display gives you ToString for free.
+let n: i32 = "42".parse().unwrap();          // Or put the type on the variable
+let n: i32 = " 42\n".trim().parse().unwrap();   // ⚠️ int() ignores spaces, parse() does not
 ```
+
+### Your Own Types: Display and FromStr
+
+`Display` turns your type into text, and `FromStr` turns text into your type. `FromStr` is the trait
+behind `parse`: implement it, and `parse` works for your type too.
+
+```python
+# Python — __str__ one way, a classmethod the other
+from dataclasses import dataclass
+from typing import Self
+
+
+@dataclass
+class Point:
+    x: int
+    y: int
+
+    def __str__(self) -> str:
+        return f"{self.x},{self.y}"
+
+    @classmethod
+    def parse(cls, text: str) -> Self:
+        x, y = text.split(",")          # ValueError if there is no comma
+        return cls(int(x), int(y))      # ValueError if not a number
+
+p = Point.parse("3,4")
+print(p)        # 3,4
+```
+
+```rust
+// Rust — Display one way, FromStr the other
+use std::fmt;
+use std::str::FromStr;
+
+struct Point { x: i32, y: i32 }
+
+impl fmt::Display for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{},{}", self.x, self.y)
+    }
+}
+
+impl FromStr for Point {
+    type Err = String;      // Here it is called Err; in TryFrom it is Error
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let (x, y) = text.split_once(',').ok_or("missing comma")?;
+        let x = x.parse().map_err(|e| format!("bad x: {e}"))?;
+        let y = y.parse().map_err(|e| format!("bad y: {e}"))?;
+        Ok(Point { x, y })
+    }
+}
+
+let p: Point = "3,4".parse().unwrap();
+println!("{p}");                // 3,4
+let s = p.to_string();          // Display gives you to_string() for free
+```
+
+Look at `ok_or("missing comma")?`: the error is a `&str`, but the function returns a `String` error.
+It works because `?` calls `From` for you. More on that below.
+
+***
+
+## Which One Do I Use?
+
+| Your conversion | Implement | Callers write |
+|-----------------|-----------|---------------|
+| Always works | `From<A> for B` | `B::from(a)` or `a.into()` |
+| Can fail | `TryFrom<A> for B` | `B::try_from(a)` or `a.try_into()` |
+| Reads text, can fail | `FromStr for B` | `text.parse::<B>()` |
+| Produces text | `Display for A` | `a.to_string()` or `format!("{a}")` |
+| Number to number, cutting off is fine | Nothing | `a as u8` |
 
 ### Conversion Quick Reference
 
@@ -216,9 +297,11 @@ let s = p.to_string();         // Also works! Display gives you ToString for fre
 | `str(x)` | `x.to_string()` | Requires `Display` impl |
 | `int("42")` | `"42".parse::<i32>()` | Returns `Result` |
 | `float("3.14")` | `"3.14".parse::<f64>()` | Returns `Result` |
+| `int(3.9)` | `3.9_f64 as i32` | Cuts off the decimals |
+| `float(3)` | `f64::from(3)` | Always works for `i32` |
 | `list(iter)` | `iter.collect::<Vec<_>>()` | Type annotation needed |
-| `dict(pairs)` | `pairs.collect::<HashMap<_,_>>()` | Type annotation needed |
-| `bool(x)` | No direct equivalent | Use explicit checks |
+| `dict(pairs)` | `pairs.collect::<HashMap<_, _>>()` | `pairs` is an iterator of tuples |
+| `bool(x)` | No direct equivalent | Use explicit checks: `!s.is_empty()`, `n != 0` |
 | `MyClass(x)` | `MyClass::from(x)` | Implement `From<T>` |
 | `MyClass(x)` (validates) | `MyClass::try_from(x)?` | Implement `TryFrom<T>` |
 
@@ -226,47 +309,75 @@ let s = p.to_string();         // Also works! Display gives you ToString for fre
 
 ## Conversion Chains and Error Handling
 
-Real-world code often chains multiple conversions. Compare the approaches:
+Real-world code often chains multiple conversions, and each can fail in its own way. In Ch. 10,
+`#[from]` wrote the error conversions for you. Here is the same thing by hand:
 
 ```python
 # Python — chain of conversions with try/except
+class ConfigError(Exception):
+    pass
+
 def parse_config(raw: str) -> tuple[str, int]:
     try:
         host, port_str = raw.split(":")
         port = int(port_str)
-        if not (1 <= port <= 65535):
-            raise ValueError(f"Bad port: {port}")
-        return (host, port)
-    except (ValueError, AttributeError) as e:
-        raise ConfigError(f"Invalid config: {e}") from e
+    except ValueError as e:
+        raise ConfigError(f"invalid config: {e}") from e
+    if not (1 <= port <= 65535):
+        raise ConfigError(f"port {port} is out of range")
+    return host, port
+
+host, port = parse_config("localhost:8080")
+print(f"Connecting to {host}:{port}")
 ```
 
 ```rust
-fn parse_config(raw: &str) -> Result<(String, u16), String> {
-    let (host, port_str) = raw
-        .split_once(':')
-        .ok_or_else(|| "missing ':' separator".to_string())?;
+// Rust — the same chain, with a hand-written From for the error
+use std::num::ParseIntError;
 
-    let port: u16 = port_str
-        .parse()
-        .map_err(|e| format!("invalid port: {e}"))?;
+#[derive(Debug)]
+enum ConfigError {
+    MissingColon,
+    BadPort(ParseIntError),     // Keeps the original error, like `from e`
+    PortZero,
+}
 
-    if port == 0 {
-        return Err("port cannot be zero".to_string());
+impl From<ParseIntError> for ConfigError {      // This is what #[from] generates
+    fn from(e: ParseIntError) -> Self {
+        ConfigError::BadPort(e)
     }
+}
 
+fn parse_config(raw: &str) -> Result<(String, u16), ConfigError> {
+    let (host, port_str) = raw.split_once(':').ok_or(ConfigError::MissingColon)?;
+    let port: u16 = port_str.parse()?;          // ParseIntError → ConfigError, via From
+    if port == 0 {
+        return Err(ConfigError::PortZero);
+    }
     Ok((host.to_string(), port))
 }
 
 fn main() {
-    match parse_config("localhost:8080") {
-        Ok((host, port)) => println!("Connecting to {host}:{port}"),
-        Err(e) => eprintln!("Config error: {e}"),
+    for raw in ["localhost:8080", "localhost", "localhost:http", "localhost:0"] {
+        match parse_config(raw) {
+            Ok((host, port)) => println!("Connecting to {host}:{port}"),
+            Err(ConfigError::MissingColon) => println!("missing ':'"),
+            Err(ConfigError::BadPort(e)) => println!("bad port: {e}"),  // invalid digit found in string
+            Err(ConfigError::PortZero) => println!("port cannot be 0"),
+        }
     }
 }
 ```
 
-> **Key insight**: Each `?` is a visible exit point. In Python, any line inside `try` could be the one that throws — in Rust, only lines ending with `?` can fail.
+Step by step, `port_str.parse()?` does this:
+
+1. `parse` returns a `Result<u16, ParseIntError>`. On `Ok`, `?` hands you the number.
+2. On `Err(e)`, `?` returns `Err(ConfigError::from(e))` from the function.
+
+Delete the `impl From` and the `?` no longer compiles: `?` couldn't convert the error to `ConfigError`.
+Notice also that there is no "too big" check. A `u16` stops at 65535, so `parse` rejects 99999 by itself.
+
+> **Key insight**: `?` is "return early on `Err`" plus a call to `From`. Each `?` and each `return Err` is an exit you can see. In Python, any line inside `try` could be the one that raises.
 >
 > 📌 **See also**: [Ch. 10 — Error Handling](ch10-error-handling.md) covers `Result`, `?`, and custom error types with `thiserror` in depth.
 
@@ -280,8 +391,11 @@ fn main() {
 **Challenge**: Build a mini temperature conversion library:
 1. Define `Celsius(f64)`, `Fahrenheit(f64)`, and `Kelvin(f64)` structs
 2. Implement `From<Celsius> for Fahrenheit` and `From<Celsius> for Kelvin`
-3. Implement `TryFrom<f64> for Kelvin` that rejects values below absolute zero (-273.15°C = 0K)
+3. Implement `TryFrom<f64> for Kelvin` that rejects a kelvin value below 0 (absolute zero, -273.15°C)
 4. Implement `Display` for all three types (e.g., `"100.00°C"`)
+
+Then convert 100°C to both other types and print all three on one line. Hint: `into()` moves the value,
+unless the type is `Copy`.
 
 <details>
 <summary>🔑 Solution</summary>
@@ -289,6 +403,7 @@ fn main() {
 ```rust
 use std::fmt;
 
+#[derive(Clone, Copy)]      // Small, like a number: into() then copies instead of moves
 struct Celsius(f64);
 struct Fahrenheit(f64);
 struct Kelvin(f64);
@@ -305,21 +420,12 @@ impl From<Celsius> for Kelvin {
     }
 }
 
-#[derive(Debug)]
-struct BelowAbsoluteZero;
-
-impl fmt::Display for BelowAbsoluteZero {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "temperature below absolute zero")
-    }
-}
-
 impl TryFrom<f64> for Kelvin {
-    type Error = BelowAbsoluteZero;
+    type Error = String;
 
     fn try_from(value: f64) -> Result<Self, Self::Error> {
-        if value < 0.0 {
-            Err(BelowAbsoluteZero)
+        if value.is_nan() || value < 0.0 {      // NaN < 0.0 is false, so ask separately
+            Err(format!("{value}K is not a possible temperature"))
         } else {
             Ok(Kelvin(value))
         }
@@ -332,13 +438,13 @@ impl fmt::Display for Kelvin     { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> 
 
 fn main() {
     let boiling = Celsius(100.0);
-    let f: Fahrenheit = Celsius(100.0).into();
-    let k: Kelvin = Celsius(100.0).into();
-    println!("{boiling} = {f} = {k}");
+    let f: Fahrenheit = boiling.into();
+    let k: Kelvin = boiling.into();
+    println!("{boiling} = {f} = {k}");      // 100.00°C = 212.00°F = 373.15K
 
     match Kelvin::try_from(-10.0) {
         Ok(k) => println!("{k}"),
-        Err(e) => println!("Error: {e}"),
+        Err(e) => println!("Error: {e}"),   // Error: -10K is not a possible temperature
     }
 }
 ```
@@ -349,5 +455,3 @@ fn main() {
 </details>
 
 ***
-
-
