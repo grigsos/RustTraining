@@ -1,7 +1,8 @@
 ## Rust Closures vs Python Lambdas
 
-> **What you'll learn:** Multi-line closures (not just one-expression lambdas), `Fn`/`FnMut`/`FnOnce` capture semantics,
-> iterator chains vs list comprehensions, `map`/`filter`/`fold`, and `macro_rules!` basics.
+> **What you'll learn:** Multi-line closures (not just one-expression lambdas), what a closure captures and when it needs `move`,
+> `Fn`/`FnMut`/`FnOnce`, the three ways to iterate (`iter`, `iter_mut`, `into_iter`), and iterator chains in place of
+> comprehensions, generators and `itertools`.
 >
 > **Difficulty:** 🟡 Intermediate
 
@@ -11,39 +12,30 @@
 double = lambda x: x * 2
 result = double(5)  # 10
 
-# Full closures capture variables from enclosing scope:
+# Full closures capture variables from the enclosing scope:
 def make_adder(n):
     def adder(x):
-        return x + n    # Captures `n` from outer scope
+        return x + n  # Captures `n` from outer scope
+
     return adder
 
 add_5 = make_adder(5)
 print(add_5(10))  # 15
-
-# Higher-order functions:
-numbers = [1, 2, 3, 4, 5]
-doubled = list(map(lambda x: x * 2, numbers))
-evens = list(filter(lambda x: x % 2 == 0, numbers))
 ```
 
-### Rust Closures
 ```rust
 // Rust — closures use |args| body syntax
 let double = |x: i32| x * 2;
 let result = double(5);  // 10
 
-// Closures capture variables from enclosing scope:
-fn make_adder(n: i32) -> impl Fn(i32) -> i32 {
-    move |x| x + n    // `move` transfers ownership of `n` into the closure
+// Closures capture variables from the enclosing scope:
+fn make_adder(n: i32) -> impl Fn(i32) -> i32 {  // "returns something you can call"
+    move |x| x + n       // `move` puts `n` inside the closure (explained below)
 }
 
 let add_5 = make_adder(5);
 println!("{}", add_5(10));  // 15
-
-// Higher-order functions with iterators:
-let numbers = vec![1, 2, 3, 4, 5];
-let doubled: Vec<i32> = numbers.iter().map(|x| x * 2).collect();
-let evens: Vec<i32> = numbers.iter().filter(|&&x| x % 2 == 0).copied().collect();
+# assert_eq!(result, 10);
 ```
 
 ### Closure Syntax Comparison
@@ -58,12 +50,80 @@ lambda: 42                           || 42
 def f(x):                            |x| {
     y = x * 2                            let y = x * 2;
     return y + 1                         y + 1
-                                      }
+                                     }
 ```
 
-### Closure Capture — How Rust Differs
+You rarely write types in a closure: the compiler works them out from how you use it. They are then
+fixed, so one closure cannot take an `i32` today and a `String` tomorrow.
+
+A nested `fn` is allowed too, but it is **not** a closure. It cannot see the variables around it:
+
+```rust,compile_fail,E0434
+fn main() {
+    let n = 5;
+    fn add_n(x: i32) -> i32 {
+        x + n    // ❌ Error: can't capture dynamic environment in a fn item
+    }            //    help: use the `|| { ... }` closure form instead
+    println!("{}", add_n(10));
+}
+```
+
+***
+
+## What a Closure Captures
+
+A closure borrows as little as it can. If it only reads a variable, it takes `&`. If it changes the
+variable, it takes `&mut`. If it gives the value away, it takes ownership.
+
 ```python
-# Python — closures capture by reference (late binding!)
+# Python — reading is free, changing needs `nonlocal`
+def demo():
+    count = 0
+
+    def increment():
+        nonlocal count
+        count += 1
+
+    increment()
+    increment()
+    print(count)  # 2
+
+demo()
+```
+
+```rust
+// Rust — both sides of the deal are visible
+let mut count = 0;
+let mut increment = || count += 1;  // Borrows `count` as &mut; calling it changes state, so `mut`
+
+increment();
+increment();
+println!("{count}");                // 2 — the borrow ended after the last call
+```
+
+These are the borrowing rules from [Ch. 6](ch06-ownership-and-borrowing.md). Use `count` *between*
+the two calls and the compiler objects, because `increment` is still holding it.
+
+### `move`: Take It With You
+
+A closure that outlives the current function cannot borrow from it. `move` tells it to own
+everything it captures: simple `Copy` values such as `i32` are copied in, others such as `String` are moved in.
+
+```rust
+let name = String::from("Alice");
+let greet = move |greeting: &str| format!("{greeting}, {name}!");  // `name` lives in the closure now
+
+println!("{}", greet("Hello"));   // Hello, Alice!
+println!("{}", greet("Bye"));     // Bye, Alice! — still callable many times
+// println!("{name}");            // ❌ Error: borrow of moved value: `name`
+```
+
+You need `move` in two common cases: when you **return** a closure (like `make_adder`), and when you
+hand one to a **thread** ([Ch. 17](ch17-concurrency.md)). Forget it, and the compiler suggests adding it.
+
+### The Late-Binding Surprise
+```python
+# Python — closures look the variable up when called (late binding!)
 funcs = [lambda: i for i in range(3)]
 print([f() for f in funcs])  # [2, 2, 2] — surprise! All captured the same `i`
 
@@ -73,384 +133,428 @@ print([f() for f in funcs])  # [0, 1, 2]
 ```
 
 ```rust
-// Rust — closures capture correctly (no late-binding gotcha)
+// Rust — `move` gives each closure its own `i`
 let funcs: Vec<Box<dyn Fn() -> i32>> = (0..3)
     .map(|i| Box::new(move || i) as Box<dyn Fn() -> i32>)
     .collect();
 
 let results: Vec<i32> = funcs.iter().map(|f| f()).collect();
-println!("{:?}", results);  // [0, 1, 2] — correct!
-
-// `move` captures a COPY of `i` for each closure — no late-binding surprise.
+println!("{results:?}");  // [0, 1, 2]
 ```
 
-### Three Closure Traits
+Leave out the `move` and you do not get `[2, 2, 2]`. You get a compiler error, because each closure
+would borrow an `i` that is gone by the time you call it. (The `Box<dyn ...>` is there because every
+closure has its own type; `Box<dyn Fn() -> i32>` is one common type for them all, see [Ch. 12](ch12-traits-and-generics.md).)
+
+***
+
+## Three Closure Traits: Look, Change, Take
+
+When a function accepts a closure, its signature says what that closure may do:
+
+| Trait | The closure may... | You can call it | Python picture |
+|-------|--------------------|-----------------|----------------|
+| `Fn` | **look** at its captures | Many times | A normal closure |
+| `FnMut` | **change** its captures | Many times, one at a time | A closure with `nonlocal` |
+| `FnOnce` | **take** its captures and give them away | Once | No equivalent |
+
 ```rust
-// Rust closures implement one or more of these traits:
+fn call_twice(f: impl Fn() -> usize) -> usize { f() + f() }     // look
+fn repeat(mut f: impl FnMut(), times: u32) {                    // change
+    for _ in 0..times { f(); }
+}
+fn finish(f: impl FnOnce() -> String) -> String { f() }         // take
 
-// Fn — can be called multiple times, doesn't mutate captures (most common)
-fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
+let name = String::from("Alice");
+println!("{}", call_twice(|| name.len()));   // 10 — only looks at `name`
 
-// FnMut — can be called multiple times, MAY mutate captures
-fn apply_mut(mut f: impl FnMut(i32) -> i32, x: i32) -> i32 { f(x) }
+let mut log = Vec::new();
+repeat(|| log.push("tick"), 3);              // changes `log`
+println!("{log:?}");                         // ["tick", "tick", "tick"]
 
-// FnOnce — can only be called ONCE (consumes captures)
-fn apply_once(f: impl FnOnce() -> String) -> String { f() }
-
-// Python has no equivalent — closures are always Fn-like.
-// In Rust, the compiler automatically determines which trait to use.
+println!("{}", finish(|| name));             // Alice — gives `name` away
 ```
+
+You never declare which trait a closure has: the compiler reads its body. Every closure can be called
+at least once, so `FnOnce` accepts them all, `FnMut` accepts the first two kinds, and `Fn` is the strictest.
+Calling a "take" closure twice does not compile:
+
+```rust,compile_fail,E0382
+let name = String::from("Alice");
+let give = || name;      // The body hands `name` out, so this is FnOnce
+
+let first = give();
+let second = give();     // ❌ Error: use of moved value: `give`
+```
+
+> **Key insight**: `move` decides how values get **into** the closure. What the body **does** with them
+> decides between `Fn`, `FnMut` and `FnOnce`. That is why the `move` closure `greet` above could be called twice.
+
+***
+
+## Comprehensions vs Iterator Chains
+
+Rust has no comprehensions. You start from an iterator, chain methods on it, and finish with one that
+produces a result.
+
+### List Comprehension → map/filter/collect
+```python
+# Python comprehensions:
+users = [("Alice", True), ("Bob", False)]
+nested = [[1, 2], [3]]
+
+squares = [x**2 for x in range(10)]
+evens = [x for x in range(20) if x % 2 == 0]
+names = [name for name, active in users if active]
+pairs = [(x, y) for x in range(3) for y in range(3)]
+flat = [item for sublist in nested for item in sublist]
+```
+
+```rust
+// Rust iterator chains:
+let users = [("Alice", true), ("Bob", false)];
+let nested = vec![vec![1, 2], vec![3]];
+
+let squares: Vec<i32> = (0..10).map(|x| x * x).collect();
+let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();
+let names: Vec<&str> = users.iter()
+    .filter(|(_, active)| *active)        // the `if` part
+    .map(|(name, _)| *name)               // the part before `for`
+    .collect();
+let pairs: Vec<(i32, i32)> = (0..3)
+    .flat_map(|x| (0..3).map(move |y| (x, y)))  // `move`: the inner closure keeps its own x
+    .collect();
+let flat: Vec<i32> = nested.into_iter().flatten().collect();
+# assert_eq!((squares.len(), evens.len(), names, pairs.len(), flat), (10, 10, vec!["Alice"], 9, vec![1, 2, 3]));
+```
+
+`flat_map` is the second `for` of a comprehension: each `x` produces a small iterator, and
+`flat_map` joins them into one.
+
+`collect()` can build many types, so you have to name the one you want: either on the variable, or
+with the "turbofish" `.collect::<Vec<_>>()`.
+
+### Dict and Set Comprehensions → collect
+```python
+# Python
+words = ["hi", "café", "rust"]
+word_lengths = {word: len(word) for word in words}
+unique_lengths = {len(word) for word in words}  # {2, 4}
+```
+
+```rust
+// Rust — the same collect(), another target type
+use std::collections::{HashMap, HashSet};
+
+let words = ["hi", "café", "rust"];
+let word_lengths: HashMap<&str, usize> = words.iter()
+    .map(|w| (*w, w.chars().count()))     // A (key, value) tuple per entry
+    .collect();
+let unique_lengths: HashSet<usize> = words.iter()
+    .map(|w| w.chars().count())           // w.len() counts bytes: 5 for "café"
+    .collect();
+# assert_eq!((word_lengths["café"], unique_lengths.len()), (4, 2));
+```
+
+### `filter_map`: Transform and Drop in One Step
+
+Often the transformation itself can fail. `filter_map` takes a closure that returns an `Option`,
+keeps what is inside each `Some`, and drops every `None`:
+
+```python
+# Python — the walrus does both jobs
+def parse(s):
+    return int(s) if s.isdigit() else None
+
+raw = ["10", "oops", "32"]
+numbers = [n for s in raw if (n := parse(s)) is not None]
+print(numbers)  # [10, 32]
+```
+
+```rust
+// Rust
+let raw = ["10", "oops", "32"];
+let numbers: Vec<i32> = raw.iter()
+    .filter_map(|s| s.parse().ok())       // .ok() turns a Result into an Option
+    .collect();
+println!("{numbers:?}");                  // [10, 32]
+```
+
+***
+
+## `iter`, `iter_mut` and `into_iter`
+
+In Python there is one way to walk a list. In Rust you also choose what happens to the list, with the
+same look, change, take as before:
+
+| Method | Each item is | The `Vec` afterwards | Loop shorthand |
+|--------|--------------|----------------------|----------------|
+| `v.iter()` | `&T` (look) | Still yours | `for x in &v` |
+| `v.iter_mut()` | `&mut T` (change) | Still yours, changed | `for x in &mut v` |
+| `v.into_iter()` | `T` (take) | Gone | `for x in v` |
+
+```rust
+let mut names = vec![String::from("ada"), String::from("bob")];
+
+let total: usize = names.iter().map(|n| n.len()).sum();                    // Look
+names.iter_mut().for_each(|n| n.push('!'));                                // Change in place
+let shouted: Vec<String> = names.into_iter().map(|n| n + "?").collect();   // Take the Strings
+// println!("{names:?}");      // ❌ Error: names was moved by into_iter()
+
+println!("{total} {shouted:?}");   // 6 ["ada!?", "bob!?"]
+```
+
+**Where do `&x` and `&&x` come from?** `.iter()` lends you `&i32`. `filter` only peeks at an item to decide
+about it, so it adds one more `&` and your closure gets `&&i32`. All three lines below do the same:
+
+```rust
+let nums = vec![1, 2, 3, 4];
+
+let a: Vec<i32> = nums.iter().filter(|x| **x > 2).copied().collect();   // Look through both &
+let b: Vec<i32> = nums.iter().filter(|&&x| x > 2).copied().collect();   // Or unpack them in the pattern
+let c: Vec<i32> = nums.iter().copied().filter(|x| *x > 2).collect();    // Or copy the numbers first
+# assert!(a == b && b == c);
+```
+
+`.copied()` turns `&i32` into `i32`. For types that are not `Copy`, such as `String`, use `.cloned()`.
 
 ***
 
 ## Iterators vs Generators
 
-### Python Generators
+A Python list comprehension is **eager**: it builds the whole list at once. A Rust chain is **lazy**, like a
+generator expression: it does nothing until something asks for items.
+
+```python
+# Python — a generator expression runs on demand
+def square(x):
+    print(f"squaring {x}")
+    return x * x
+
+squares = (square(x) for x in [1, 2, 3])
+print("nothing yet")  # Printed first!
+print(next(squares))  # squaring 1, then 1
+```
+
+```rust
+// Rust — so does every iterator chain
+let mut squares = [1, 2, 3].into_iter().map(|x| {
+    println!("squaring {x}");
+    x * x
+});
+println!("nothing yet");           // Printed first!
+println!("{:?}", squares.next());  // squaring 1, then Some(1)
+```
+
+The one who asks is a **consumer**: `collect`, `sum`, `count`, `for_each`, or a `for` loop. Items flow
+through the chain one at a time, with no lists in between:
+
+```mermaid
+flowchart LR
+    A["Source<br/>1, 2, 3, 4"] -->|"one item"| B["filter<br/>is it even?"]
+    B -->|"2, later 4"| C["map<br/>x * x"]
+    C -->|"4, later 16"| D["collect<br/>Vec: 4, 16"]
+    style A fill:#ffeeba
+    style D fill:#d4edda
+```
+
+> **Key insight**: A chain without a consumer does nothing. `v.iter().map(|x| println!("{x}"));` prints
+> nothing, and the compiler warns you: "iterators are lazy and do nothing unless consumed".
+
+### Writing Your Own: No `yield`
+
+Stable Rust has no `yield` yet (the word `gen` is reserved for it). For a small generator, use
+`std::iter::successors`, which computes each item from the previous one:
+
 ```python
 # Python — generators with yield
+from itertools import islice
+
+
 def fibonacci():
     a, b = 0, 1
     while True:
         yield a
         a, b = b, a + b
 
-# Lazy — values computed on demand
-fib = fibonacci()
-first_10 = [next(fib) for _ in range(10)]
-
-# Generator expressions — like lazy list comprehensions
-squares = (x ** 2 for x in range(1000000))  # No memory allocation
-first_5 = [next(squares) for _ in range(5)]
+print(list(islice(fibonacci(), 10)))  # [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
 ```
 
-### Rust Iterators
 ```rust
-// Rust — Iterator trait (similar concept, different syntax)
-struct Fibonacci {
-    a: u64,
-    b: u64,
+// Rust — a start value, and a closure that gives the next one (None would stop)
+fn fibonacci() -> impl Iterator<Item = u64> {
+    std::iter::successors(Some((0, 1)), |&(a, b)| Some((b, a + b)))
+        .map(|(a, _)| a)
 }
 
-impl Fibonacci {
-    fn new() -> Self {
-        Fibonacci { a: 0, b: 1 }
-    }
-}
-
-impl Iterator for Fibonacci {
-    type Item = u64;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let current = self.a;
-        self.a = self.b;
-        self.b = current + self.b;
-        Some(current)
-    }
-}
-
-// Lazy — values computed on demand (just like Python generators)
-let first_10: Vec<u64> = Fibonacci::new().take(10).collect();
-
-// Iterator chains — like generator expressions
-let squares: Vec<u64> = (0..1_000_000u64).map(|x| x * x).take(5).collect();
+let first_10: Vec<u64> = fibonacci().take(10).collect();
+println!("{first_10:?}");  // [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+// A u64 overflows after about 90 items; Python's int just keeps growing
 ```
+
+When there is more state to keep, write a struct and implement `Iterator` for it, like the
+`Countdown` in [Ch. 12](ch12-traits-and-generics.md). You write `next`, and every method in this chapter comes for free.
 
 ***
 
-## Comprehensions vs Iterator Chains
+## Sorting and Finding the Biggest
 
-This section maps Python's comprehension syntax to Rust's iterator chains.
+Python passes a `key` function. Rust has `_by_key` methods for that, and `_by` methods that compare two items:
 
-### List Comprehension → map/filter/collect
-```python
-# Python comprehensions:
-squares = [x ** 2 for x in range(10)]
-evens = [x for x in range(20) if x % 2 == 0]
-names = [user.name for user in users if user.active]
-pairs = [(x, y) for x in range(3) for y in range(3)]
-flat = [item for sublist in nested for item in sublist]
-```
-
-```mermaid
-flowchart LR
-    A["Source<br/>[1,2,3,4,5]"] -->|".iter()"| B["Iterator"]
-    B -->|".filter(x: x%2==0)"| C["[2, 4]"]
-    C -->|".map(x: x*x)"| D["[4, 16]"]
-    D -->|".collect()"| E["Vec&lt;i32&gt;<br/>[4, 16]"]
-    style A fill:#ffeeba
-    style E fill:#d4edda
-```
-
-> **Key insight**: Rust iterators are lazy — nothing happens until `.collect()`. Python's generators work similarly, but list comprehensions evaluate eagerly.
-
-```rust
-// Rust iterator chains:
-let squares: Vec<i32> = (0..10).map(|x| x * x).collect();
-let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();
-let names: Vec<&str> = users.iter()
-    .filter(|u| u.active)
-    .map(|u| u.name.as_str())
-    .collect();
-let pairs: Vec<(i32, i32)> = (0..3)
-    .flat_map(|x| (0..3).map(move |y| (x, y)))
-    .collect();
-let flat: Vec<i32> = nested.iter()
-    .flat_map(|sublist| sublist.iter().copied())
-    .collect();
-```
-
-### Dict Comprehension → collect into HashMap
 ```python
 # Python
-word_lengths = {word: len(word) for word in words}
-inverted = {v: k for k, v in mapping.items()}
+scores = [("Alice", 82), ("Bob", 95), ("Cleo", 82)]
+
+best = max(scores, key=lambda s: s[1])
+print(best)  # ('Bob', 95)
+
+by_score = sorted(scores, key=lambda s: (-s[1], s[0]))  # Highest first, then by name
+print(by_score)  # [('Bob', 95), ('Alice', 82), ('Cleo', 82)]
 ```
 
 ```rust
 // Rust
-let word_lengths: HashMap<&str, usize> = words.iter()
-    .map(|w| (*w, w.len()))
-    .collect();
-let inverted: HashMap<&V, &K> = mapping.iter()
-    .map(|(k, v)| (v, k))
-    .collect();
+let mut scores = vec![("Alice", 82), ("Bob", 95), ("Cleo", 82)];
+
+let best = scores.iter().max_by_key(|s| s.1);
+println!("{best:?}");      // Some(("Bob", 95)) — None if the list is empty
+
+scores.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));  // Highest first, then by name
+println!("{scores:?}");    // [("Bob", 95), ("Alice", 82), ("Cleo", 82)]
 ```
 
-### Set Comprehension → collect into HashSet
-```python
-# Python
-unique_lengths = {len(word) for word in words}
-```
+`a.cmp(&b)` means smallest first, `b.cmp(&a)` means largest first, and `.then(...)` breaks a tie. Two things to watch:
 
-```rust
-// Rust
-let unique_lengths: HashSet<usize> = words.iter()
-    .map(|w| w.len())
-    .collect();
-```
+- On a tie, `max_by_key` returns the **last** winner. Python's `max` returns the first.
+- Floats have no `cmp`, because of NaN. Use `v.sort_by(f64::total_cmp)` and `v.iter().copied().max_by(f64::total_cmp)`.
 
-### Common Iterator Methods
+***
+
+## From Python to Iterator Methods
 
 | Python | Rust | Notes |
 |--------|------|-------|
-| `map(f, iter)` | `.map(f)` | Transform each element |
-| `filter(f, iter)` | `.filter(f)` | Keep matching elements |
-| `sum(iter)` | `.sum()` | Sum all elements |
-| `min(iter)` / `max(iter)` | `.min()` / `.max()` | Returns `Option` |
-| `any(f(x) for x in iter)` | `.any(f)` | True if any match |
-| `all(f(x) for x in iter)` | `.all(f)` | True if all match |
-| `enumerate(iter)` | `.enumerate()` | Index + value |
-| `zip(a, b)` | `a.zip(b)` | Pair elements |
-| `len(list)` | `.count()` (consumes!) or `.len()` | Count elements |
-| `list(reversed(x))` | `.rev()` | Reverse iteration |
-| `itertools.chain(a, b)` | `a.chain(b)` | Concatenate iterators |
-| `next(iter)` | `.next()` | Get next element |
-| `next(iter, default)` | `.next().unwrap_or(default)` | With default |
-| `list(iter)` | `.collect::<Vec<_>>()` | Materialize into collection |
-| `sorted(iter)` | Collect, then `.sort()` | No lazy sorted iterator |
-| `functools.reduce(f, iter)` | `.fold(init, f)` or `.reduce(f)` | Accumulate |
+| `[f(x) for x in it]`, `map(f, it)` | `.map(f)` | Transform each element |
+| `[x for x in it if f(x)]`, `filter(f, it)` | `.filter(f)` | Keep matching elements |
+| `[y for x in it for y in f(x)]` | `.flat_map(f)` | Nested loops |
+| `sum(it)` | `.sum()` | Name the type: `let n: i32 = ...` |
+| `min(it)` / `max(it)` | `.min()` / `.max()` | Returns `Option`; not for floats |
+| `max(it, key=f)` | `.max_by_key(f)` | Returns `Option`; last one wins a tie |
+| `any(f(x) for x in it)` | `.any(f)` | Stops at the first match |
+| `all(f(x) for x in it)` | `.all(f)` | Stops at the first failure |
+| `next((x for x in it if f(x)), None)` | `.find(f)` | First match, as an `Option` |
+| `next(it, default)` | `.next().unwrap_or(default)` | With default |
+| `enumerate(it)` | `.enumerate()` | Index + value |
+| `zip(a, b)` | `a.zip(b)` | Stops at the shortest |
+| `len(list)` | `.len()` on a `Vec`, `.count()` on an iterator | `count` uses the iterator up |
+| `reversed(x)` | `.rev()` | Reverse iteration |
+| `list(it)` | `.collect::<Vec<_>>()` | Materialize into a collection |
+| `sorted(it)` | Collect, then `.sort()` | Sorting needs all items |
+| `functools.reduce(f, it, init)` | `.fold(init, f)` | `.reduce(f)` when there is no start value |
+| `itertools.chain(a, b)` | `a.chain(b)` | One after the other |
+| `itertools.islice(it, 2, 5)` | `.skip(2).take(3)` | Skip, then *how many* |
+| `itertools.takewhile(f, it)` | `.take_while(f)` | `dropwhile` is `.skip_while(f)` |
+| `itertools.count(1)` | `1..` | A range without an end |
+| `itertools.pairwise(v)` | `v.windows(2)` | On a `Vec` or slice |
+| `itertools.batched(v, 3)` | `v.chunks(3)` | On a `Vec` or slice; Python 3.12+ |
+
+Missing something? The `itertools` crate adds many more, such as `.sorted()` and `.join(", ")` on any iterator.
 
 ### Key Differences
-```text
-Python iterators:                     Rust iterators:
-─────────────────                     ──────────────
-- Lazy by default (generators)       - Lazy by default (all iterator chains)
-- yield creates generators            - impl Iterator { fn next() }
-- StopIteration to end               - None to end
-- Can be consumed once               - Can be consumed once
-- No type safety                      - Fully type-safe
-- Slightly slower (interpreter)       - Zero-cost (compiled away)
-```
 
-***
+| | Python iterators | Rust iterators |
+|---|---|---|
+| Lazy? | Generators yes, comprehensions no | Always |
+| Write your own | `yield` | `successors`, or `impl Iterator` with `next` |
+| The end | `StopIteration` | `None` |
+| Reuse | Used up after one pass | Used up after one pass; the compiler stops a second one |
+| Types | Hints, checked by `ty` | Checked by the compiler |
+| Cost per item | Interpreter work | Usually compiled down to a plain loop |
 
+The `!` in `vec!` and `println!` marks a *macro*, code that writes code; macros get their own chapter, Ch. 23.
 
-<!-- ch12a: Macros -->
-## Why Macros Exist in Rust
-
-Python has no macro system — it uses decorators, metaclasses, and runtime
-introspection for metaprogramming. Rust uses macros for compile-time code generation.
-
-### Python Metaprogramming vs Rust Macros
-```python
-# Python — decorators and metaclasses for metaprogramming
-from dataclasses import dataclass
-from functools import wraps
-
-@dataclass              # Generates __init__, __repr__, __eq__ at import time
-class Point:
-    x: float
-    y: float
-
-# Custom decorator
-def log_calls(func):
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        print(f"Calling {func.__name__}")
-        return func(*args, **kwargs)
-    return wrapper
-
-@log_calls
-def process(data):
-    return data.upper()
-```
-
-```rust
-// Rust — derive macros and declarative macros for code generation
-#[derive(Debug, Clone, PartialEq)]  // Generates Debug, Clone, PartialEq impls at COMPILE time
-struct Point {
-    x: f64,
-    y: f64,
-}
-
-// Declarative macro (like a template)
-macro_rules! log_call {
-    ($func_name:expr, $body:expr) => {
-        {
-            println!("Calling {}", $func_name);
-            $body
-        }
-    };
-}
-
-fn process(data: &str) -> String {
-    log_call!("process", data.to_uppercase())
-}
-```
-
-### Common Built-in Macros
-```rust
-// These macros are used everywhere in Rust:
-
-println!("Hello, {}!", name);           // Print with formatting
-format!("Value: {}", x);               // Create formatted String
-vec![1, 2, 3];                          // Create a Vec
-assert_eq!(2 + 2, 4);                  // Test assertion
-assert!(value > 0, "must be positive"); // Boolean assertion
-dbg!(expression);                       // Debug print: prints expression AND value
-todo!();                                // Placeholder — compiles but panics if reached
-unimplemented!();                       // Mark code as unimplemented
-panic!("something went wrong");         // Crash with message (like raise RuntimeError)
-
-// Why are these macros instead of functions?
-// - println! accepts variable arguments (Rust functions can't)
-// - vec! generates code for any type and size
-// - assert_eq! knows the SOURCE CODE of what you compared
-// - dbg! knows the FILE NAME and LINE NUMBER
-```
-
-## Writing a Simple Macro with macro_rules!
-```rust
-// Python dict() equivalent
-// Python: d = dict(a=1, b=2)
-// Rust:   let d = hashmap!{ "a" => 1, "b" => 2 };
-
-macro_rules! hashmap {
-    ($($key:expr => $value:expr),* $(,)?) => {
-        {
-            let mut map = std::collections::HashMap::new();
-            $(map.insert($key, $value);)*
-            map
-        }
-    };
-}
-
-let scores = hashmap! {
-    "Alice" => 100,
-    "Bob" => 85,
-    "Charlie" => 90,
-};
-```
-
-## Derive Macros — Auto-Implementing Traits
-```rust
-// #[derive(...)] is the Rust equivalent of Python's @dataclass decorator
-
-// Python:
-// @dataclass(frozen=True, order=True)
-// class Student:
-//     name: str
-//     grade: int
-
-// Rust:
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct Student {
-    name: String,
-    grade: i32,
-}
-
-// Common derive macros:
-// Debug         → {:?} formatting (like __repr__)
-// Clone         → .clone() deep copy
-// Copy          → implicit copy (only for simple types)
-// PartialEq, Eq → == comparison (like __eq__)
-// PartialOrd, Ord → <, >, sorting (like __lt__ etc.)
-// Hash          → usable as HashMap key (like __hash__)
-// Default       → MyType::default() (like __init__ with no args)
-
-// Crate-provided derive macros:
-// Serialize, Deserialize (serde) → JSON/YAML/TOML serialization
-//                                  (like Python's json.dumps/loads but type-safe)
-```
-
-### Python Decorator vs Rust Derive
-
-| Python Decorator | Rust Derive | Purpose |
-|-----------------|-------------|---------|
-| `@dataclass` | `#[derive(Debug, Clone, PartialEq)]` | Data class |
-| `@dataclass(frozen=True)` | Immutable by default | Immutability |
-| `@dataclass(order=True)` | `#[derive(Ord, PartialOrd)]` | Comparison/sorting |
-| `@total_ordering` | `#[derive(PartialOrd, Ord)]` | Full ordering |
-| JSON `json.dumps(obj.__dict__)` | `#[derive(Serialize)]` | Serialization |
-| JSON `MyClass(**json.loads(s))` | `#[derive(Deserialize)]` | Deserialization |
+> 📌 **See also**: [Ch. 9 — Data Structures and Collections](ch09-data-structures-and-collections.md) for `Vec`, `HashMap` and the `entry` API.
 
 ---
 
 ## Exercises
 
 <details>
-<summary><strong>🏋️ Exercise: Derive and Custom Debug</strong> (click to expand)</summary>
+<summary><strong>🏋️ Exercise: Comprehensions to Chains</strong> (click to expand)</summary>
 
-**Challenge**: Create a `User` struct with fields `name: String`, `email: String`, and `password_hash: String`. Derive `Clone` and `PartialEq`, but implement `Debug` manually so it prints the name and email but redacts the password (shows `"***"` instead).
+**Challenge**: Translate this Python to Rust. Use one iterator chain for each of the three results.
+
+```python
+lines = ["Alice:82", "Bob:95", "broken", "Cleo:78"]
+
+pairs = [line.split(":") for line in lines if ":" in line]
+scores = [(name, int(score)) for name, score in pairs]
+passed = [name for name, score in scores if score >= 80]
+best = max(scores, key=lambda s: s[1])
+print(passed, best)  # ['Alice', 'Bob'] ('Bob', 95)
+```
+
+**Hint**: `line.split_once(':')` returns `Option<(&str, &str)>`, and `?` works inside a closure that returns an `Option`.
 
 <details>
 <summary>🔑 Solution</summary>
 
 ```rust
-use std::fmt;
+fn main() {
+    let lines = ["Alice:82", "Bob:95", "broken", "Cleo:78"];
 
-#[derive(Clone, PartialEq)]
-struct User {
-    name: String,
-    email: String,
-    password_hash: String,
+    let scores: Vec<(&str, i32)> = lines.iter()
+        .filter_map(|line| {
+            let (name, score) = line.split_once(':')?;  // No ':' → None → dropped
+            Some((name, score.parse().ok()?))           // Not a number → dropped
+        })
+        .collect();
+
+    let passed: Vec<&str> = scores.iter()
+        .filter(|(_, score)| *score >= 80)
+        .map(|(name, _)| *name)
+        .collect();
+
+    let best = scores.iter().max_by_key(|(_, score)| *score);
+
+    println!("{passed:?} {best:?}");  // ["Alice", "Bob"] Some(("Bob", 95))
 }
+```
 
-impl fmt::Debug for User {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("User")
-            .field("name", &self.name)
-            .field("email", &self.email)
-            .field("password_hash", &"***")
-            .finish()
+**Key takeaway**: `filter_map` with `?` is the tidy way to parse messy input. The Rust version even skips `"Dan:abc"`, where Python's `int()` would raise.
+
+</details>
+</details>
+
+<details>
+<summary><strong>🏋️ Exercise: Look, Change or Take?</strong> (click to expand)</summary>
+
+**Challenge**: Write `make_counter()`, which returns a closure. Each call of that closure gives the next number: 1, 2, 3. Which of `Fn`, `FnMut` and `FnOnce` belongs in the return type, and why do you need `move`?
+
+<details>
+<summary>🔑 Solution</summary>
+
+```rust
+fn make_counter() -> impl FnMut() -> u32 {
+    let mut count = 0;
+    move || {
+        count += 1;
+        count
     }
 }
 
 fn main() {
-    let user = User {
-        name: "Alice".into(),
-        email: "alice@example.com".into(),
-        password_hash: "a1b2c3d4e5f6".into(),
-    };
-    println!("{user:?}");
-    // Output: User { name: "Alice", email: "alice@example.com", password_hash: "***" }
+    let mut next_id = make_counter();
+    println!("{} {} {}", next_id(), next_id(), next_id());  // 1 2 3
+
+    let mut other = make_counter();
+    println!("{}", other());  // 1 — it owns its own count
 }
 ```
 
-**Key takeaway**: Unlike Python's `__repr__`, Rust lets you derive `Debug` for free — but you can override it for sensitive fields. This is safer than Python where `print(user)` might accidentally leak secrets.
+**Key takeaway**: The closure **changes** its capture, so it is `FnMut`. It needs `move` because `count` would otherwise disappear when `make_counter` returns.
 
 </details>
 </details>
 
 ***
-

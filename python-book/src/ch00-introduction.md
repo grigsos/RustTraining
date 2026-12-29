@@ -114,14 +114,14 @@ systems language with compile-time memory safety.
 #### 14. Closures and Iterators 🟡
 - [Closures vs Lambdas](ch14-closures-and-iterators.md#rust-closures-vs-python-lambdas)
 - [Iterators vs Generators](ch14-closures-and-iterators.md#iterators-vs-generators)
-- [Macros: Code That Writes Code](ch14-closures-and-iterators.md#why-macros-exist-in-rust)
+- [Sorting and Finding the Biggest](ch14-closures-and-iterators.md#sorting-and-finding-the-biggest)
 
 ### Part IV — Concurrency
 
 #### 17. Concurrency 🔴
 - [Parallel Threads and the GIL](ch17-concurrency.md#no-gil-true-parallelism)
-- [Thread Safety: Type System Guarantees](ch17-concurrency.md#thread-safety-type-system-guarantees)
-- [async/await Comparison](ch17-concurrency.md#asyncawait-comparison)
+- [Sharing Data That Changes](ch17-concurrency.md#sharing-data-that-changes)
+- [Which Tool When?](ch17-concurrency.md#which-tool-when)
 
 ### Part V — Rust and Python Together
 
