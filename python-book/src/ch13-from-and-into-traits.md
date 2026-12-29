@@ -215,7 +215,7 @@ for text in ["42", "4x2"] {
 }
 
 let n: i32 = "42".parse().unwrap();          // Or put the type on the variable
-let n: i32 = " 42\n".trim().parse().unwrap();   // ⚠️ int() ignores spaces, parse() does not
+let n: i32 = " 42\n".trim().parse().unwrap();   // ⚠️ int() ignores spaces around the number, parse() does not
 ```
 
 ### Your Own Types: Display and FromStr
@@ -254,7 +254,7 @@ use std::str::FromStr;
 struct Point { x: i32, y: i32 }
 
 impl fmt::Display for Point {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{},{}", self.x, self.y)
     }
 }
@@ -265,7 +265,7 @@ impl FromStr for Point {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let (x, y) = text.split_once(',').ok_or("missing comma")?;
         let x = x.parse().map_err(|e| format!("bad x: {e}"))?;
-        let y = y.parse().map_err(|e| format!("bad y: {e}"))?;
+        let y = y.parse().map_err(|e| format!("bad y: {e}"))?;   // "3, 4" fails here: no trim()
         Ok(Point { x, y })
     }
 }
@@ -432,9 +432,9 @@ impl TryFrom<f64> for Kelvin {
     }
 }
 
-impl fmt::Display for Celsius    { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{:.2}°C", self.0) } }
-impl fmt::Display for Fahrenheit { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{:.2}°F", self.0) } }
-impl fmt::Display for Kelvin     { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{:.2}K",  self.0) } }
+impl fmt::Display for Celsius    { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "{:.2}°C", self.0) } }
+impl fmt::Display for Fahrenheit { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "{:.2}°F", self.0) } }
+impl fmt::Display for Kelvin     { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "{:.2}K",  self.0) } }
 
 fn main() {
     let boiling = Celsius(100.0);

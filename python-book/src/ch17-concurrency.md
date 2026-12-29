@@ -71,7 +71,8 @@ fn main() {
 }
 ```
 
-If `main` ends first, Rust stops the other threads, finished or not. So keep the handles, and join them.
+If `main` ends first, Rust stops the other threads, finished or not. (Python waits for them, unless they are
+daemon threads.) So keep the handles, and join them.
 
 ### `move` — Give the Thread Its Data
 
@@ -147,7 +148,8 @@ fn main() {
 The borrowing rules from Ch. 6 still apply: many threads may read, or one may write.
 Two threads that both push to `scores` do not compile (E0499).
 
-> **Key insight**: A *data race* is two threads using the same data at once, while at least one of them writes.
+> **Key insight**: A *data race* is two threads using the same data at once, without a lock or an atomic,
+> while at least one of them writes.
 > "Many readers or one writer" rules that out, so the borrow checker prevents data races for free.
 
 ***
@@ -188,8 +190,8 @@ fn main() {
 
     thread::scope(|s| {
         for i in 0..4 {
-            let seen = &seen;               // lend the Mutex to the thread
-            s.spawn(move || {               // move the reference and `i`
+            let seen = &seen;               // a reference, so `move` below won't take the Mutex
+            s.spawn(move || {               // `move` because `i` ends with each loop round
                 let mut data = seen.lock().unwrap();  // the only way to the list
                 if !data.contains(&(i % 2)) {
                     data.push(i % 2);
@@ -274,7 +276,8 @@ fn main() {
 }
 ```
 
-There is no data race here, but there is a bug. The compiler only warns that the counted value is never read, so take that warning seriously.
+There is no data race here, but there is a bug. The compiler only warns: "value captured by `counter` is never read",
+and asks "did you mean to capture by reference instead?" Take that warning seriously.
 
 ### What a Lock Does Not Solve
 
@@ -357,7 +360,7 @@ for n in range(1, 4):
     threading.Thread(target=worker, args=(n,)).start()
 
 total = 0
-for _ in range(3):         # you must know how many to expect
+for _ in range(3):         # we count: the queue does not know when the workers are done
     total += queue.get()
 print(total)               # 14
 ```

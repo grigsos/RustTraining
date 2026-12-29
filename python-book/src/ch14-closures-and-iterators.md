@@ -108,6 +108,7 @@ the two calls and the compiler objects, because `increment` is still holding it.
 
 A closure that outlives the current function cannot borrow from it. `move` tells it to own
 everything it captures: simple `Copy` values such as `i32` are copied in, others such as `String` are moved in.
+If the variable is a reference, only the reference goes in, and the value stays where it was.
 
 ```rust
 let name = String::from("Alice");
@@ -264,7 +265,10 @@ keeps what is inside each `Some`, and drops every `None`:
 ```python
 # Python — the walrus does both jobs
 def parse(s):
-    return int(s) if s.isdigit() else None
+    try:
+        return int(s)
+    except ValueError:
+        return None
 
 raw = ["10", "oops", "32"]
 numbers = [n for s in raw if (n := parse(s)) is not None]
@@ -471,8 +475,6 @@ Missing something? The `itertools` crate adds many more, such as `.sorted()` and
 | Types | Hints, checked by `ty` | Checked by the compiler |
 | Cost per item | Interpreter work | Usually compiled down to a plain loop |
 
-The `!` in `vec!` and `println!` marks a *macro*, code that writes code; macros get their own chapter, Ch. 23.
-
 > 📌 **See also**: [Ch. 9 — Data Structures and Collections](ch09-data-structures-and-collections.md) for `Vec`, `HashMap` and the `entry` API.
 
 ---
@@ -506,7 +508,7 @@ fn main() {
     let scores: Vec<(&str, i32)> = lines.iter()
         .filter_map(|line| {
             let (name, score) = line.split_once(':')?;  // No ':' → None → dropped
-            Some((name, score.parse().ok()?))           // Not a number → dropped
+            Some((name, score.trim().parse().ok()?))    // Not a number → dropped; trim() because parse() refuses spaces
         })
         .collect();
 
@@ -521,7 +523,7 @@ fn main() {
 }
 ```
 
-**Key takeaway**: `filter_map` with `?` is the tidy way to parse messy input. The Rust version even skips `"Dan:abc"`, where Python's `int()` would raise.
+**Key takeaway**: `filter_map` with `?` is the tidy way to parse messy input. It also skips `"Dan:abc"`, where Python's `int()` would raise. That is handy, but silent: when a bad line should be an error, collect into a `Result<Vec<_>, _>` instead.
 
 </details>
 </details>

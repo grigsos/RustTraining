@@ -175,10 +175,10 @@ The fix is to change `impl User` to `impl Printable for User`.
 | Feature | Python ABC | Python Protocol | Rust Trait |
 |---------|------------|-----------------|------------|
 | How a type joins | Inherit from it | Just have the methods | Write `impl Trait for Type` |
-| Missing method found | When you create the object | By a type checker (`ty`), not at runtime | At compile time, always |
+| Missing method found | When you create the object (`ty` sees it earlier) | By a type checker (`ty`), not at runtime | At compile time, always |
 | Default methods | ✅ | Only if you subclass the Protocol | ✅ |
 | Several per type | ✅ | ✅ | ✅ |
-| Works for types you didn't write | With `register()`, unchecked | ✅ if the methods match | ✅ if the trait is yours |
+| Works for types you didn't write | With `register()`: unchecked, and `ty` doesn't accept it | ✅ if the methods match | ✅ if the trait is yours |
 
 The last row is special: you can give *existing* types new methods, even built-in ones.
 
@@ -195,6 +195,9 @@ impl Shout for str {              // str is not ours, but Shout is
 
 println!("{}", "hello".shout());  // HELLO!
 ```
+
+To call a trait's methods, the trait must be in scope. If `Shout` lives in another module, you need a `use` line
+for it, or you get "no method named `shout` found".
 
 The trait or the type must come from your own crate (this is called the *orphan rule*). So you can't write
 `impl Display for Vec<i32>`: both belong to the standard library. Wrap the `Vec` in a newtype (Ch. 7) instead.
@@ -229,7 +232,7 @@ fn first<T>(items: &[T]) -> Option<&T> {
 
 fn average<T: Into<f64> + Copy>(items: &[T]) -> f64 {   // T converts to f64 and can be copied
     let mut sum = 0.0;
-    for &item in items {
+    for &item in items {           // &item: take the value out of the reference (needs Copy)
         sum += item.into();        // into() = convert, see Ch. 13
     }
     sum / items.len() as f64       // Empty slice: NaN, where Python raises an error
@@ -388,6 +391,9 @@ how a Python list works all the time. Ch. 15 has more on `Box`. If you only look
 > **Rule of thumb**: Start with `impl Trait`. Switch to `dyn Trait` when one variable or one list must
 > hold different types.
 
+A function that must accept items from such a list takes `&dyn Trait`, and you call it with `f(item.as_ref())`.
+`&impl Trait` does not accept them.
+
 The same rule holds for return types. `fn pick() -> impl Animal` must always return the same type. If one
 branch returns a `Dog` and the other a `Cat`, you need `Box<dyn Animal>`.
 
@@ -520,7 +526,7 @@ You don't need to learn this table. Come back when you miss a dunder method.
 | `__hash__` | `Hash` (derive, with `PartialEq` and `Eq`) | `HashMap` keys, `HashSet`; not with float fields |
 | `copy.copy` / `copy.deepcopy` | `Clone` (derive) | Explicit copy with `.clone()`; the type decides how deep |
 | (no equivalent) | `Copy` (derive, with `Clone`) | Copies instead of moves, for small simple types |
-| Default field values | `Default` (derive) | `Type::default()` |
+| Default field values | `Default` (derive) | `Type::default()`: `0`, `""`, `false`; for other values, write the `impl` yourself |
 | `__init__` overloads | `From` / `Into` | Type conversions (Ch. 13) |
 | `__next__` | `Iterator` | Produces the next item |
 | `__iter__` | `IntoIterator` | Can be used in a `for` loop |
