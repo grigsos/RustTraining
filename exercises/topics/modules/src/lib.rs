@@ -1,20 +1,20 @@
-#[cfg(not(feature = "solutions"))]
+#[cfg(any(not(feature = "solutions"), feature = "mine-ex01"))]
 pub mod ex01;
-#[cfg(feature = "solutions")]
+#[cfg(all(feature = "solutions", not(feature = "mine-ex01")))]
 #[path = "../solutions/ex01.rs"]
 pub mod ex01;
-#[cfg(not(feature = "solutions"))]
+#[cfg(any(not(feature = "solutions"), feature = "mine-ex02"))]
 pub mod ex02;
-#[cfg(feature = "solutions")]
+#[cfg(all(feature = "solutions", not(feature = "mine-ex02")))]
 #[path = "../solutions/ex02.rs"]
 pub mod ex02;
-#[cfg(not(feature = "solutions"))]
+#[cfg(any(not(feature = "solutions"), feature = "mine-ex03"))]
 pub mod ex03;
-#[cfg(feature = "solutions")]
+#[cfg(all(feature = "solutions", not(feature = "mine-ex03")))]
 #[path = "../solutions/ex03.rs"]
 pub mod ex03;
-#[cfg(not(feature = "solutions"))]
+#[cfg(any(not(feature = "solutions"), feature = "mine-ex04"))]
 pub mod ex04;
-#[cfg(feature = "solutions")]
+#[cfg(all(feature = "solutions", not(feature = "mine-ex04")))]
 #[path = "../solutions/ex04.rs"]
 pub mod ex04;

@@ -71,22 +71,92 @@ Run one with `cargo test --offline -p collections --test ex01` (then `ex02`, and
 
 ## Hints
 
-<details><summary>01: hint 1</summary>A tuple is written with parentheses, both as a type and as a value.</details>
-<details><summary>01: hint 2</summary>Use `/` and `%` for the time. Reach into points with `.0` and `.1`.</details>
-<details><summary>01: hint 3</summary>`let (name, age) = person;` then `format!("{name} is {age}")`.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>`values.len()` is the number of items.</details>
-<details><summary>02: hint 2</summary>`&values[..3]` is the first three, `&week[5..]` is from index 5 on.</details>
-<details><summary>02: hint 3</summary>Remember the best index so far, starting at 0, and loop over `1..week.len()`.</details>
+A tuple is written with parentheses, both as a type and as a value.
 
-<details><summary>03: hint 1</summary>Inside a method, fields are `self.width` and `self.height`.</details>
-<details><summary>03: hint 2</summary>Build a value with `Self { width: ..., height: ... }`.</details>
-<details><summary>03: hint 3</summary>In `scale`, use `*=` on each field; nothing is returned.</details>
+</details>
 
-<details><summary>04: hint 1</summary>Start with `let mut result = Vec::new();` and return `result` on the last line.</details>
-<details><summary>04: hint 2</summary>For `unique`, ask `seen.contains(v)` before pushing.</details>
-<details><summary>04: hint 3</summary>Looping with `values.iter()` gives references: push `*v`.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>Adding stock is one line with `entry(...).or_insert(0)`.</details>
-<details><summary>05: hint 2</summary>For `low_stock`, loop `for (item, amount) in stock.iter()`, push `item.clone()`, then sort.</details>
-<details><summary>05: hint 3</summary>For groups: `groups.entry(word.len()).or_default().push(word.to_string());` (`or_default` inserts an empty `Vec`).</details>
+Use `/` and `%` for the time. Reach into points with `.0` and `.1`.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+`let (name, age) = person;` then `format!("{name} is {age}")`.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+`values.len()` is the number of items.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+`&values[..3]` is the first three, `&week[5..]` is from index 5 on.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+Remember the best index so far, starting at 0, and loop over `1..week.len()`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Inside a method, fields are `self.width` and `self.height`.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+Build a value with `Self { width: ..., height: ... }`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+In `scale`, use `*=` on each field; nothing is returned.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Start with `let mut result = Vec::new();` and return `result` on the last line.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+For `unique`, ask `seen.contains(v)` before pushing.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+Looping with `values.iter()` gives references: push `*v`.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Adding stock is one line with `entry(...).or_insert(0)`.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+For `low_stock`, loop `for (item, amount) in stock.iter()`, push `item.clone()`, then sort.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+For groups, start with `let mut groups: HashMap<usize, Vec<String>> = HashMap::new();`, then `groups.entry(word.len()).or_default().push(word.to_string());` (`or_default` inserts an empty `Vec`).
+
+</details>

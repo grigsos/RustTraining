@@ -6,7 +6,7 @@ Run everything from the `exercises/` folder:
 cargo test --offline -p basics --test ex01
 ```
 
-Fill in each `todo!()` in `topics/basics/src/ex01.rs`. Warnings go away as you do.
+Fill in each `todo!()` in `topics/basics/src/ex01.rs`.
 
 ## Mini-lesson
 
@@ -64,37 +64,92 @@ Stuck? Compare with `solutions/`, or run them with
 `cargo test --offline -p basics --features solutions --test ex01`
 
 ## Hints
-<details><summary>01</summary>
+<details><summary>01: hint 1</summary>
 
-1. The body is one line, with no semicolon at the end.
-2. `format!` works much like a Python f-string.
-3. Two decimals: `{price:.2}`.
+The body is one line, with no semicolon at the end.
+
 </details>
 
-<details><summary>02</summary>
+<details><summary>01: hint 2</summary>
 
-1. `bill`: start with `let mut total = 0;`.
-2. `final_score`: `let score = ...;` once per step, then the last expression.
-3. `swapped`: `let (a, b) = (b, a);` works like Python.
+`format!` works much like a Python f-string.
+
 </details>
 
-<details><summary>03</summary>
+<details><summary>01: hint 3</summary>
 
-1. `/` gives the whole part, `%` the remainder.
-2. `average`: convert the sum with `as f64` *before* dividing by `3.0`.
-3. `clock`: `{minutes:02}` pads with a zero.
+Two decimals: `{price:.2}`.
+
 </details>
 
-<details><summary>04</summary>
+<details><summary>02: hint 1</summary>
 
-1. A comparison such as `n % 2 == 0` is already a `bool`.
-2. `larger`: `if a > b { ... } else { ... }`, with no semicolons inside.
-3. Use `else if` for Python's `elif`; test the free case first.
+`bill`: start with `let mut total = 0;`.
+
 </details>
 
-<details><summary>05</summary>
+<details><summary>02: hint 2</summary>
 
-1. `euros`: split with `/ 100` and `% 100`, then pad the cents with `:02`.
-2. `total`: use `let mut amount`, and call `discount(amount)`.
-3. `receipt`: `format!("{} and {}", euros(a), euros(b))`.
+`final_score`: `let score = ...;` once per step, then the last expression.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+`swapped`: `let (a, b) = (b, a);` works like Python.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+`/` gives the whole part, `%` the remainder.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+`average`: convert the sum with `as f64` *before* dividing by `3.0`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+`clock`: `{minutes:02}` pads with a zero.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+A comparison such as `n % 2 == 0` is already a `bool`.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+`larger`: `if a > b { ... } else { ... }`, with no semicolons inside.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+Use `else if` for Python's `elif`; test the free case first.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+`euros`: split with `/ 100` and `% 100`, then pad the cents with `:02`.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+`total`: use `let mut amount`, and call `discount(amount)`.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+`receipt`: `format!("{} and {}", euros(a), euros(b))`.
+
 </details>

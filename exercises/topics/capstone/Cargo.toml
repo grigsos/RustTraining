@@ -7,6 +7,12 @@ publish.workspace = true
 [features]
 # Swaps your code for the reference solutions.
 solutions = []
+# With `solutions`: keep your own code for this one exercise (used by `./ex`).
+mine-ex01 = []
+mine-ex02 = []
+mine-ex03 = []
+mine-ex04 = []
+mine-ex05 = []
 
 [dependencies]
 serde.workspace = true

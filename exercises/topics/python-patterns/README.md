@@ -72,22 +72,92 @@ Run one with `cargo test --offline -p python-patterns --test ex01` (then `ex02`,
 
 ## Hints
 
-<details><summary>01: hint 1</summary>`title.to_string()` turns a `&str` into an owned `String`.</details>
-<details><summary>01: hint 2</summary>Build the summary with `format!`, choosing "read" or "unread" with `if`.</details>
-<details><summary>01: hint 3</summary>`Book { read: true, ..self.clone() }`</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>`enter` pushes a line, then returns `Section { log, name: name.to_string() }`.</details>
-<details><summary>02: hint 2</summary>Once the guard exists, push through `self.log`.</details>
-<details><summary>02: hint 3</summary>In `run_job`: `let mut job = Section::enter(log, "job");` then loop and `return Err(...)`. Do nothing special to exit.</details>
+`title.to_string()` turns a `&str` into an owned `String`.
 
-<details><summary>03: hint 1</summary>`stock.insert(...)` adds; `stock.values()` visits every item.</details>
-<details><summary>03: hint 2</summary>For `sell`: `let Some(item) = stock.get_mut(name) else { return Err(...) };`</details>
-<details><summary>03: hint 3</summary>Check `amount > item.quantity` before subtracting. Collect names into a `Vec`, then `.sort()` it.</details>
+</details>
 
-<details><summary>04: hint 1</summary>`builder` returns a `ConfigBuilder` filled with the defaults.</details>
-<details><summary>04: hint 2</summary>A setter is two lines: `self.port = port;` then `self`.</details>
-<details><summary>04: hint 3</summary>`build` returns `Err("...".to_string())` or `Ok(Config { host: self.host, ... })`.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>`serde_json::from_str(text)` and `serde_json::to_string(&tasks)` do the work.</details>
-<details><summary>05: hint 2</summary>Three fields need a `#[serde(...)]` line: `rename`, `default = "..."` and `default`.</details>
-<details><summary>05: hint 3</summary>Write `fn default_priority() -> u8 { 3 }`. In `complete`, loop with `for task in &mut tasks`.</details>
+Build the summary with `format!`, choosing "read" or "unread" with `if`.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+`Book { read: true, ..self.clone() }`
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+`enter` pushes a line, then returns `Section { log, name: name.to_string() }`.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Once the guard exists, push through `self.log`.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+In `run_job`: `let mut job = Section::enter(log, "job");` then loop and `return Err(...)`. Do nothing special to exit.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+`stock.insert(...)` adds; `stock.values()` visits every item.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+For `sell`: `let Some(item) = stock.get_mut(name) else { return Err(...) };`
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+Check `amount > item.quantity` before subtracting. Collect names into a `Vec`, then `.sort()` it.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+`builder` returns a `ConfigBuilder` filled with the defaults.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+A setter is two lines: `self.port = port;` then `self`.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+`build` returns `Err("...".to_string())` or `Ok(Config { host: self.host, ... })`.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+`serde_json::from_str(text)` and `serde_json::to_string(&tasks)` do the work.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+Three fields need a `#[serde(...)]` line: `rename`, `default = "..."` and `default`.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+Write `fn default_priority() -> u8 { 3 }`. In `complete`, loop with `for task in &mut tasks`.
+
+</details>

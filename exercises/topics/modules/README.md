@@ -63,18 +63,74 @@ Run one with `cargo test --offline -p modules --test ex01` (then `ex02`, and so 
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Do the two square functions first.</details>
-<details><summary>01: hint 2</summary>Inside <code>cube</code>, write <code>use super::square;</code>.</details>
-<details><summary>01: hint 3</summary><code>describe</code> is one <code>format!</code> call with <code>geometry::square::area(side)</code> and <code>geometry::cube::volume(side)</code>.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>Shape: <code>mod rules { const CHILD: u32 = 600; pub(crate) fn price_for(age: u32) -> u32 { ... } }</code></details>
-<details><summary>02: hint 2</summary>Call it as <code>rules::price_for(age)</code>. Use <code>if</code> or <code>match</code> on the age.</details>
-<details><summary>02: hint 3</summary>Add up with a <code>for</code> loop over <code>ages</code>, then check <code>ages.len() >= 4</code>. Multiply by 9 before dividing by 10.</details>
+Do the two square functions first.
 
-<details><summary>03: hint 1</summary><code>pub struct Account { owner: String, balance_cents: u32 }</code></details>
-<details><summary>03: hint 2</summary><code>open</code> returns <code>None</code> or <code>Some(Self { ... })</code>. Turn <code>&str</code> into <code>String</code> with <code>to_string()</code>.</details>
-<details><summary>03: hint 3</summary>In <code>withdraw</code>, compare first and <code>return false</code> early. <code>owner</code> returns <code>&self.owner</code>.</details>
+</details>
 
-<details><summary>04: hint 1</summary>Start with <code>Product</code>: two fields, then <code>new</code>, <code>name</code> and <code>price_cents</code>.</details>
-<details><summary>04: hint 2</summary><code>Cart</code> can keep <code>max_items: usize</code>, <code>names: Vec&lt;String&gt;</code> and <code>total_cents: u32</code>.</details>
-<details><summary>04: hint 3</summary>The cart is full when <code>names.len() == max_items</code>. <code>self.names.join(", ")</code> builds the summary.</details>
+<details><summary>01: hint 2</summary>
+
+Inside <code>cube</code>, write <code>use super::square;</code>.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+<code>describe</code> is one <code>format!</code> call with <code>geometry::square::area(side)</code> and <code>geometry::cube::volume(side)</code>.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+Shape: <code>mod rules { const CHILD: u32 = 600; pub(crate) fn price_for(age: u32) -> u32 { ... } }</code>
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Call it as <code>rules::price_for(age)</code>. Use <code>if</code> or <code>match</code> on the age.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+Add up with a <code>for</code> loop over <code>ages</code>, then check <code>ages.len() >= 4</code>. Multiply by 9 before dividing by 10.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+<code>pub struct Account { owner: String, balance_cents: u32 }</code>
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+<code>open</code> returns <code>None</code> or <code>Some(Self { ... })</code>. Turn <code>&str</code> into <code>String</code> with <code>to_string()</code>.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+In <code>withdraw</code>, compare first and <code>return false</code> early. <code>owner</code> returns <code>&self.owner</code>.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Start with <code>Product</code>: two fields, then <code>new</code>, <code>name</code> and <code>price_cents</code>.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+<code>Cart</code> can keep <code>max_items: usize</code>, <code>names: Vec&lt;String&gt;</code> and <code>total_cents: u32</code>.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+The cart is full when <code>names.len() == max_items</code>. <code>self.names.join(", ")</code> builds the summary.
+
+</details>

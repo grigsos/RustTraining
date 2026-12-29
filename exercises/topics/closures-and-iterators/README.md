@@ -71,22 +71,92 @@ so on).
 
 ## Hints
 
-<details><summary>01: hint 1</summary>`apply_twice` is one line: a call inside a call.</details>
-<details><summary>01: hint 2</summary>Returned closures need `move`, for example `move |x| ...`.</details>
-<details><summary>01: hint 3</summary>Use `format!("[{tag}] {text}")`. In `repeat`, write `mut action` and loop over `0..times`.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>Each answer is one chain ending in `.collect()`.</details>
-<details><summary>02: hint 2</summary>Filter first, then map. Upper case is `w.to_uppercase()`, and `+ "!"` appends.</details>
-<details><summary>02: hint 3</summary>For `keep_long`: `words.into_iter().filter(|w| ...).collect()`.</details>
+`apply_twice` is one line: a call inside a call.
 
-<details><summary>03: hint 1</summary>Use `map` then `sum` for the lengths.</details>
-<details><summary>03: hint 2</summary>`c.is_ascii_digit()` tests one character.</details>
-<details><summary>03: hint 3</summary>`fold(0, |acc, &d| ...)`: shift `acc` left one decimal place, then add `d`.</details>
+</details>
 
-<details><summary>04: hint 1</summary>`.enumerate().map(|(i, line)| ...)` unpacks the pair.</details>
-<details><summary>04: hint 2</summary>`positions_of`: enumerate, filter on the item, then map to the index.</details>
-<details><summary>04: hint 3</summary>`count_rises`: `values.iter().zip(values.iter().skip(1))`, then `filter` and `count`.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>In `next`, handle `self.current == 0` first.</details>
-<details><summary>05: hint 2</summary>Copy the current value into a variable, halve the field, return `Some` of the copy.</details>
-<details><summary>05: hint 3</summary>`Halvings::new(n)` is already an iterator: call `.count()` or `.filter(..)` on it.</details>
+Returned closures need `move`, for example `move |x| ...`.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+Use `format!("[{tag}] {text}")`. In `repeat`, write `mut action` and loop over `0..times`.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+Each answer is one chain ending in `.collect()`.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Filter first, then map. Upper case is `w.to_uppercase()`, and `+ "!"` appends.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+For `keep_long`: `words.into_iter().filter(|w| ...).collect()`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Use `map` then `sum` for the lengths.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+`c.is_ascii_digit()` tests one character.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+`fold(0, |acc, &d| ...)`: shift `acc` left one decimal place, then add `d`.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+`.enumerate().map(|(i, line)| ...)` unpacks the pair.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+`positions_of`: enumerate, filter on the item, then map to the index.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+`count_rises`: `values.iter().zip(values.iter().skip(1))`, then `filter` and `count`.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+In `next`, handle `self.current == 0` first.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+Copy the current value into a variable, halve the field, return `Some` of the copy.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+`Halvings::new(n)` is already an iterator: call `.count()` or `.filter(..)` on it.
+
+</details>

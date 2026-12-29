@@ -75,22 +75,92 @@ Run one with `cargo test --offline -p traits-and-generics --test ex01` (then `ex
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Each `speak` must return a `String`, not a `&str`.</details>
-<details><summary>01: hint 2</summary>Use `format!` for the dog and `String::from` for the cat.</details>
-<details><summary>01: hint 3</summary>`duet` is `format!("{}, {}", ..., ...)` with the two `speak()` calls.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>A default method can call `self.name()`.</details>
-<details><summary>02: hint 2</summary>You cannot move `first` out of `&self`: return `self.first.clone()`.</details>
-<details><summary>02: hint 3</summary>`Robot` writes `greet` again with `format!("BEEP. {} online.", self.name())`.</details>
+Each `speak` must return a `String`, not a `&str`.
 
-<details><summary>03: hint 1</summary>Inside `fmt`, use `write!(f, ...)` with no semicolon.</details>
-<details><summary>03: hint 2</summary>`a` is borrowed, so return `a.clone()` or `b.clone()`.</details>
-<details><summary>03: hint 3</summary>`if old == new { ... } else { ... }`, and `{old}` works inside `format!`.</details>
+</details>
 
-<details><summary>04: hint 1</summary>Keep a `mut` variable and update it inside `for item in items`.</details>
-<details><summary>04: hint 2</summary>For `largest`: `let mut best = *items.first()?;` (`?` returns `None` if empty).</details>
-<details><summary>04: hint 3</summary>For `bracketed`: start with `String::new()` and `push_str(&format!("[{item}]"))`.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>`self.0` is the number inside `Flat` or `Percent`.</details>
-<details><summary>05: hint 2</summary>`price.saturating_sub(n)` stops at 0. In `checkout`, update a running total.</details>
-<details><summary>05: hint 3</summary>In `from_code`: `match code { "SALE" => Some(Box::new(Percent(20))), ... }`</details>
+Use `format!` for the dog and `String::from` for the cat.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+`duet` is `format!("{}, {}", ..., ...)` with the two `speak()` calls.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+A default method can call `self.name()`.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+You cannot move `first` out of `&self`: return `self.first.clone()`.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+`Robot` writes `greet` again with `format!("BEEP. {} online.", self.name())`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Inside `fmt`, use `write!(f, ...)` with no semicolon.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+`a` is borrowed, so return `a.clone()` or `b.clone()`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+`if old == new { ... } else { ... }`, and `{old}` works inside `format!`.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Keep a `mut` variable and update it inside `for item in items`.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+For `largest`: `let mut best = *items.first()?;` (`?` returns `None` if empty).
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+For `bracketed`: start with `String::new()` and `push_str(&format!("[{item}]"))`.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+`self.0` is the number inside `Flat` or `Percent`.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+`price.saturating_sub(n)` stops at 0. In `checkout`, update a running total.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+In `from_code`: `match code { "SALE" => Some(Box::new(Percent(20))), ... }`
+
+</details>

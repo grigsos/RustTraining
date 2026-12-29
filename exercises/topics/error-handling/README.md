@@ -37,6 +37,9 @@ let first = text.chars().next().ok_or("empty")?;       // Option -> Result
 let n: u32 = text.parse().map_err(|_| "not a number")?; // swap the error
 ```
 
+Write the type (`n: u32`). Without it, `parse` does not know what to make, and the error
+talks about a strange type called `!`.
+
 `|_| ...` is a closure (a `lambda`) that ignores its argument.
 
 **Your own error enum** lets callers `match` on what went wrong:
@@ -77,22 +80,92 @@ Run one with `cargo test --offline -p error-handling --test ex01` (then `ex02`, 
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Test `b == 0` before dividing.</details>
-<details><summary>01: hint 2</summary>Return `Err("...".to_string())` or `Ok(a / b)`.</details>
-<details><summary>01: hint 3</summary>`match divide(a, b) { Ok(q) => format!(...), Err(m) => format!(...) }`</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>`let x: i32 = a.parse()?;`</details>
-<details><summary>02: hint 2</summary>End with `Ok(...)`. For the slice, use `let mut total = 0;` and a `for` loop.</details>
-<details><summary>02: hint 3</summary>In `add_or_zero`, `match add_texts(a, b)` and use `Err(_) => 0`.</details>
+Test `b == 0` before dividing.
 
-<details><summary>03: hint 1</summary>`let (h, m) = text.split_once(':').ok_or(...)?;`</details>
-<details><summary>03: hint 2</summary>`h.parse().map_err(|_| format!("bad hour: {h}"))?`, and give the variable the type `u32`.</details>
-<details><summary>03: hint 3</summary>Compare `end` and `start` in minutes before subtracting: `u32` cannot be negative.</details>
+</details>
 
-<details><summary>04: hint 1</summary>`price_of` is a `match` on the string ending in `_ => None`.</details>
-<details><summary>04: hint 2</summary>`price_of(item).ok_or(VendError::UnknownItem(item.to_string()))?`</details>
-<details><summary>04: hint 3</summary>`match error { VendError::NotEnoughMoney { missing } => ..., }` and so on.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>`#[error("unknown item: {0}")]`, and `BadQuantity(#[from] ParseIntError)`.</details>
-<details><summary>05: hint 2</summary>`split_once(':').ok_or(...)?`, then `match` the name to get the price.</details>
-<details><summary>05: hint 3</summary>With `#[from]`, `let qty: u32 = text.parse()?;` is enough.</details>
+Return `Err("...".to_string())` or `Ok(a / b)`.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+`match divide(a, b) { Ok(q) => format!(...), Err(m) => format!(...) }`
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+`let x: i32 = a.parse()?;`
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+End with `Ok(...)`. For the slice, use `let mut total = 0;` and a `for` loop.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+In `add_or_zero`, `match add_texts(a, b)` and use `Err(_) => 0`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+`let (h, m) = text.split_once(':').ok_or(...)?;`
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+`h.parse().map_err(|_| format!("bad hour: {h}"))?`, and give the variable the type `u32`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+Compare `end` and `start` in minutes before subtracting: `u32` cannot be negative.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+`price_of` is a `match` on the string ending in `_ => None`.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+`price_of(item).ok_or(VendError::UnknownItem(item.to_string()))?`
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+`match error { VendError::NotEnoughMoney { missing } => ..., }` and so on.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+`#[error("unknown item: {0}")]`, and `BadQuantity(#[from] ParseIntError)`.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+`split_once(':').ok_or(...)?`, then `match` the name to get the price.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+With `#[from]`, `let qty: u32 = text.parse()?;` is enough.
+
+</details>

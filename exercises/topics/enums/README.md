@@ -61,22 +61,92 @@ Run one with `cargo test --offline -p enums --test ex01` (then `ex02`, and so on
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Use `match light { ... }` with one arm per variant.</details>
-<details><summary>01: hint 2</summary>Write the variants in full: `Light::Red => ...`</details>
-<details><summary>01: hint 3</summary>The whole `match` is the return value: <code>match light { Light::Red => Light::Green, ... }</code></details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>A pattern can name the data: <code>Delivery::Locker(number)</code>.</details>
-<details><summary>02: hint 2</summary>For named fields: <code>Delivery::Home { floor, .. } => 5 + floor</code></details>
-<details><summary>02: hint 3</summary>Build text with <code>format!("locker {number}")</code>, and use <code>"pickup".to_string()</code>.</details>
+Use `match light { ... }` with one arm per variant.
 
-<details><summary>03: hint 1</summary>Arms are tried from top to bottom: put guarded arms first.</details>
-<details><summary>03: hint 2</summary>Write <code>Reading::Temperature(c) if c < 0 => "freezing"</code>.</details>
-<details><summary>03: hint 3</summary>One option: <code>matches!(reading, Reading::Offline) || matches!(reading, Reading::Temperature(c) if c < 0 || c > 30)</code>. If Clippy suggests a range instead, that is fine too.</details>
+</details>
 
-<details><summary>04: hint 1</summary>Return <code>Some(40)</code>, not <code>40</code>. The last arm is <code>_ => None</code>.</details>
-<details><summary>04: hint 2</summary>Write <code>if let Some(cents) = price_of(item) { ... } else { ... }</code></details>
-<details><summary>04: hint 3</summary>In the loop, add <code>price_of(item).unwrap_or(0)</code> to a <code>let mut total</code>.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>Handle <code>"home"</code> first with an early <code>return Some(Command::Home);</code></details>
-<details><summary>05: hint 2</summary><code>let Some((word, number)) = line.split_once(' ') else { return None; };</code></details>
-<details><summary>05: hint 3</summary>In <code>final_height</code>, loop over <code>lines</code> and <code>match parse_command(line)</code>, with an arm for <code>None => {}</code> or a <code>let else</code> with <code>continue</code>.</details>
+Write the variants in full: `Light::Red => ...`
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+The whole `match` is the return value: <code>match light { Light::Red => Light::Green, ... }</code>
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+A pattern can name the data: <code>Delivery::Locker(number)</code>.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+For named fields: <code>Delivery::Home { floor, .. } => 5 + floor</code>
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+Build text with <code>format!("locker {number}")</code>, and use <code>"pickup".to_string()</code>.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Arms are tried from top to bottom: put guarded arms first.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+Write <code>Reading::Temperature(c) if c < 0 => "freezing"</code>.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+One option: <code>matches!(reading, Reading::Offline) || matches!(reading, Reading::Temperature(c) if c < 0 || c > 30)</code>. If Clippy suggests a range instead, that is fine too.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Return <code>Some(40)</code>, not <code>40</code>. The last arm is <code>_ => None</code>.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+Write <code>if let Some(cents) = price_of(item) { ... } else { ... }</code>
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+In the loop, add <code>price_of(item).unwrap_or(0)</code> to a <code>let mut total</code>.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Handle <code>"home"</code> first with an early <code>return Some(Command::Home);</code>
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+<code>let Some((word, number)) = line.split_once(' ') else { return None; };</code>
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+In <code>final_height</code>, loop over <code>lines</code> and <code>match parse_command(line)</code>, with an arm for <code>None => {}</code> or a <code>let else</code> with <code>continue</code>.
+
+</details>

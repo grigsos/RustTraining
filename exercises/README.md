@@ -15,28 +15,51 @@ Then open this `exercises` folder once in your editor, so rust-analyzer can inde
 
 ## How it works
 
-1. Pick a topic below and read its `README.md`: a mini-lesson, then hints.
-2. Open `src/ex01.rs` and replace each `todo!()`.
-3. Run the tests from this folder:
+1. Pick a topic below and read `topics/<topic>/README.md`: a mini-lesson, then hints.
+2. Open `topics/<topic>/src/ex01.rs` and replace each `todo!()`.
+3. Check your work from this folder:
 
    ```bash
-   cargo test --offline -p basics --test ex01
+   ./ex basics 1            # check exercise 1
+   ./ex basics 1 add        # only the tests that use the function `add`
+   ./ex basics              # your progress in one topic
+   ./ex                     # your progress in all topics (slow the first time)
    ```
-4. Stuck? Open the hints one at a time. The answer is in `solutions/ex01.rs`.
+4. Stuck? Open the hints one at a time. To see your code next to the answer:
 
-Each file has several small functions. To test only one, add part of its test's name:
+   ```bash
+   ./ex answer basics 1     # - is yours, + is the answer
+   ```
+
+The answers are in `topics/<topic>/solutions/`, one file per exercise. There are often several good answers:
+if the tests pass, yours is right too.
+
+### Reading the result
+
+- `not yet implemented` only means a `todo!()` is left.
+- In a failed test, `left` is what your code gave and `right` is what was expected.
+- A function that will not compile blocks the others in its file. Put `todo!()` back in it and go on.
+
+Four Python habits give confusing results:
+
+| You write | What happens | Write instead |
+|---|---|---|
+| `eggs // 6` | `//` starts a comment, so the rest is ignored | `eggs / 6` |
+| `n ^ 2` | Compiles, but `^` is XOR (in Python too) | `n * n` or `n.pow(2)` |
+| `f"Hi {name}"` | A strange error about a prefix | `format!("Hi {name}")` |
+| `"Hi {name}".to_string()` | Compiles, but prints the braces | `format!("Hi {name}")` |
+
+### With plain cargo
+
+`./ex` only saves typing. The same in cargo's own words, using part of a **test's** name for the second one:
 
 ```bash
-cargo test --offline -p basics --test ex01 adds
+cargo test --offline -p basics --test ex01                        # one exercise
+cargo test --offline -p basics --test ex01 adds                   # one test
+cargo test --offline -p basics --test ex01 --features solutions   # run the official answers
 ```
 
-To run the tests against the official solutions instead of your code (your files are not changed):
-
-```bash
-cargo test --offline -p basics --test ex01 --features solutions
-```
-
-A panic saying `not yet implemented` only means a `todo!()` is left.
+With plain cargo, a compile error in one exercise also stops the other exercises of that topic. `./ex` avoids that.
 
 ## Topics, in order
 

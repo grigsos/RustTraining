@@ -79,22 +79,92 @@ Run one with `cargo test --offline -p ownership --test ex01` (then `ex02`, and s
 
 ## Hints
 
-<details><summary>01: hint 1</summary>To change a parameter you own, write <code>mut items</code> in the signature.</details>
-<details><summary>01: hint 2</summary>Make the copy before you push: <code>let mut bigger = items.clone();</code></details>
-<details><summary>01: hint 3</summary>In <code>fix_me</code>, clone once and move the original last.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>Start at <code>0</code> in a <code>let mut</code> and loop: <code>for word in words</code>.</details>
-<details><summary>02: hint 2</summary><code>word.len()</code> and <code>words.len()</code> both return <code>usize</code>.</details>
-<details><summary>02: hint 3</summary>In <code>report</code>, build the text with <code>format!</code> and <code>total_chars(&words)</code> first, then return <code>(text, words)</code>.</details>
+To change a parameter you own, write <code>mut items</code> in the signature.
 
-<details><summary>03: hint 1</summary>In <code>for score in scores</code>, change the number with <code>*score += bonus</code>.</details>
-<details><summary>03: hint 2</summary>For <code>add_then_repeat_first</code>, make an owned <code>String</code> before the first <code>push</code>.</details>
-<details><summary>03: hint 3</summary>For <code>move_points</code>, no <code>let</code> is needed: subtract on one line, add on the next.</details>
+</details>
 
-<details><summary>04: hint 1</summary><code>.next()</code> on the words gives an <code>Option</code>.</details>
-<details><summary>04: hint 2</summary><code>.unwrap_or("")</code> handles the empty case. <code>longer</code> is one <code>if</code> on the two <code>len()</code>s.</details>
-<details><summary>04: hint 3</summary>In <code>first_long</code>, <code>return Some(word);</code> inside the loop, and <code>None</code> after it.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>Build a link with <code>Chain::Link(number, Box::new(rest))</code>.</details>
-<details><summary>05: hint 2</summary><code>match chain { Chain::End => ..., Chain::Link(number, rest) => ... }</code></details>
-<details><summary>05: hint 3</summary>Use <code>Rc::clone(songs)</code> twice, and <code>Rc::strong_count(songs)</code>.</details>
+Make the copy before you push: <code>let mut bigger = items.clone();</code>
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+In <code>fix_me</code>, clone once and move the original last.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+Start at <code>0</code> in a <code>let mut</code> and loop: <code>for word in words</code>.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+<code>word.len()</code> and <code>words.len()</code> both return <code>usize</code>.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+In <code>report</code>, build the text with <code>format!</code> and <code>total_chars(&words)</code> first, then return <code>(text, words)</code>.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+In <code>for score in scores</code>, change the number with <code>*score += bonus</code>.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+For <code>add_then_repeat_first</code>, make an owned <code>String</code> before the first <code>push</code>.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+For <code>move_points</code>, no <code>let</code> is needed: subtract on one line, add on the next.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+<code>.next()</code> on the words gives an <code>Option</code>.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+<code>.unwrap_or("")</code> handles the empty case. <code>longer</code> is one <code>if</code> on the two <code>len()</code>s.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+In <code>first_long</code>, <code>return Some(word);</code> inside the loop, and <code>None</code> after it.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Build a link with <code>Chain::Link(number, Box::new(rest))</code>.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+<code>match chain { Chain::End => ..., Chain::Link(number, rest) => ... }</code>
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+Use <code>Rc::clone(songs)</code> twice, and <code>Rc::strong_count(songs)</code>.
+
+</details>

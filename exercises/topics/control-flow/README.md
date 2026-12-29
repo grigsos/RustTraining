@@ -66,22 +66,92 @@ Run one with `cargo test --offline -p control-flow --test ex01` (then `ex02`, an
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Check the under-6 rule first.</details>
-<details><summary>01: hint 2</summary>Use `if ... else if ... else`, and combine conditions with `||`.</details>
-<details><summary>01: hint 3</summary>Make the whole chain the last expression: no `let`, no semicolons after the numbers.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>You need `let mut` for anything that changes.</details>
-<details><summary>02: hint 2</summary>Loop over `1..=limit` and test `i % k == 0`. For Collatz, use `while n != 1`.</details>
-<details><summary>02: hint 3</summary>Parameters cannot be changed: start with `let mut n = n;`.</details>
+Check the under-6 rule first.
 
-<details><summary>03: hint 1</summary>Start at `p = 1` and keep doubling.</details>
-<details><summary>03: hint 2</summary>Inside `loop`, write `if p >= n { break p; }`.</details>
-<details><summary>03: hint 3</summary>For the bill: `let after = { let discount = ...; subtotal - discount };`</details>
+</details>
 
-<details><summary>04: hint 1</summary>Use `match month { ... }` and `match (x, y) { ... }`.</details>
-<details><summary>04: hint 2</summary>`4 | 6 | 9 | 11 => 30` handles several months in one arm. End with `_`.</details>
-<details><summary>04: hint 3</summary>For the quadrant, use a guard: `(a, b) if a > 0 && b > 0 => ...`</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>Start with two ordinary nested loops, then add the label.</details>
-<details><summary>05: hint 2</summary>For pairs: set `let mut found = (0, 0);`, assign it, then `break 'outer;`.</details>
-<details><summary>05: hint 3</summary>For the triangle: `'rows: loop { for col in 1..=row { ... break 'rows (row, col); } row += 1; }`</details>
+Use `if ... else if ... else`, and combine conditions with `||`.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+Make the whole chain the last expression: no `let`, no semicolons after the numbers.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+You need `let mut` for anything that changes.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Loop over `1..=limit` and test `i % k == 0`. For Collatz, use `while n != 1`.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+Parameters cannot be changed: start with `let mut n = n;`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Start at `p = 1` and keep doubling.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+Inside `loop`, write `if p >= n { break p; }`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+For the bill: `let after = { let discount = ...; subtotal - discount };`
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Use `match month { ... }` and `match (x, y) { ... }`.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+`4 | 6 | 9 | 11 => 30` handles several months in one arm. End with `_`.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+For the quadrant, use a guard: `(a, b) if a > 0 && b > 0 => ...`
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Start with two ordinary nested loops, then add the label.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+For pairs: set `let mut found = (0, 0);`, assign it, then `break 'outer;`.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+For the triangle: `'rows: loop { for col in 1..=row { ... break 'rows (row, col); } row += 1; }`
+
+</details>

@@ -66,22 +66,92 @@ The tests check the results, not how you got them, so check yourself that you us
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Write <code>thread::scope(|s| { ... })</code>. Its last line is the result.</details>
-<details><summary>01: hint 2</summary>Inside, <code>let a = s.spawn(|| ...);</code> starts a thread. Start both before joining.</details>
-<details><summary>01: hint 3</summary>End with <code>(a.join().unwrap(), b.join().unwrap())</code>. Sum with <code>.iter().sum::&lt;u32&gt;()</code>.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary><code>thread::spawn(move || ...)</code> already returns the handle.</details>
-<details><summary>02: hint 2</summary>Make a <code>Vec</code> of handles first, then loop over it and join each one.</details>
-<details><summary>02: hint 3</summary>Loop with <code>for word in words</code>, so each thread can own its <code>String</code>.</details>
+Write <code>thread::scope(|s| { ... })</code>. Its last line is the result.
 
-<details><summary>03: hint 1</summary>Clone the <code>Arc</code> inside the loop, before <code>thread::spawn</code>.</details>
-<details><summary>03: hint 2</summary><code>let mut left = stock.lock().unwrap();</code> then test and change <code>*left</code>. Return a <code>bool</code>.</details>
-<details><summary>03: hint 3</summary>After joining: <code>let mut result = guests.lock().unwrap().clone();</code> and <code>result.sort();</code></details>
+</details>
 
-<details><summary>04: hint 1</summary><code>tx.send(value).unwrap();</code> sends. <code>rx.iter().collect()</code> receives everything.</details>
-<details><summary>04: hint 2</summary>Create the channel with <code>mpsc::channel()</code> and give each thread a <code>tx.clone()</code>.</details>
-<details><summary>04: hint 3</summary>Call <code>drop(tx);</code> after the loop, or the receiver waits forever.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>Add <code>use rayon::prelude::*;</code> at the top of the file.</details>
-<details><summary>05: hint 2</summary>Write it with <code>iter()</code> first if you like, then change it to <code>par_iter()</code>.</details>
-<details><summary>05: hint 3</summary>Useful endings: <code>.collect()</code>, <code>.filter(...).count()</code>, <code>.map(...).sum()</code>.</details>
+Inside, <code>let a = s.spawn(|| ...);</code> starts a thread. Start both before joining.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+End with <code>(a.join().unwrap(), b.join().unwrap())</code>. Sum with <code>.iter().sum::&lt;u32&gt;()</code>.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+<code>thread::spawn(move || ...)</code> already returns the handle.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Make a <code>Vec</code> of handles first, then loop over it and join each one.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+Loop with <code>for word in words</code>, so each thread can own its <code>String</code>.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Clone the <code>Arc</code> inside the loop, before <code>thread::spawn</code>.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+<code>let mut left = stock.lock().unwrap();</code> then test and change <code>*left</code>. Return a <code>bool</code>.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+After joining: <code>let mut result = guests.lock().unwrap().clone();</code> and <code>result.sort();</code>
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+<code>tx.send(value).unwrap();</code> sends. <code>rx.iter().collect()</code> receives everything.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+Create the channel with <code>mpsc::channel()</code> and give each thread a <code>tx.clone()</code>.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+Call <code>drop(tx);</code> after the loop, or the receiver waits forever.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Add <code>use rayon::prelude::*;</code> at the top of the file.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+Write it with <code>iter()</code> first if you like, then change it to <code>par_iter()</code>.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+Useful endings: <code>.collect()</code>, <code>.filter(...).count()</code>, <code>.map(...).sum()</code>.
+
+</details>

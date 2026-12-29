@@ -74,22 +74,92 @@ Run one with `cargo test --offline -p conversions --test ex01` (then `ex02`, and
 
 ## Hints
 
-<details><summary>01: hint 1</summary>The number inside `Minutes(..)` is `m.0`.</details>
-<details><summary>01: hint 2</summary>Turn it into a `u64` with `u64::from(...)` before doing anything else.</details>
-<details><summary>01: hint 3</summary>`Seconds(u64::from(m.0) * 60)`</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>Use `write!(f, ...)`, with no semicolon after it.</details>
-<details><summary>02: hint 2</summary>Minutes are `self.0 / 60`, seconds are `self.0 % 60`.</details>
-<details><summary>02: hint 3</summary>`{:02}` pads a number to two digits. For `numbered`, use `format!`.</details>
+The number inside `Minutes(..)` is `m.0`.
 
-<details><summary>03: hint 1</summary>Start with `name.into()` or `text.as_ref()`.</details>
-<details><summary>03: hint 2</summary>Useful methods: `trim`, `to_string`, `to_uppercase`, `chars().count()`.</details>
-<details><summary>03: hint 3</summary>For the total: `for word in words { total += ...; }` with `let mut total = 0;`</details>
+</details>
 
-<details><summary>04: hint 1</summary>Return `Ok(...)` for good input and `Err(...)` otherwise.</details>
-<details><summary>04: hint 2</summary>`match n { 1 => ..., other => ... }` for months; `if` chains for percentages.</details>
-<details><summary>04: hint 3</summary>Check the range first. Then `n as u8` is safe, or `match u8::try_from(n)`.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>The `From` impl is one line: wrap `e` in a variant.</details>
-<details><summary>05: hint 2</summary>`let Some((item, quantity)) = line.split_once(':') else { return Err(...); };`</details>
-<details><summary>05: hint 3</summary>`quantity.parse()?` for the number, `line.parse::<Order>()?` in the loop.</details>
+Turn it into a `u64` with `u64::from(...)` before doing anything else.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+`Seconds(u64::from(m.0) * 60)`
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+Use `write!(f, ...)`, with no semicolon after it.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Minutes are `self.0 / 60`, seconds are `self.0 % 60`.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+`{:02}` pads a number to two digits. For `numbered`, use `format!`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Start with `name.into()` or `text.as_ref()`.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+Useful methods: `trim`, `to_string`, `to_uppercase`, `chars().count()`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+For the total: `for word in words { total += ...; }` with `let mut total = 0;`
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Return `Ok(...)` for good input and `Err(...)` otherwise.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+`match n { 1 => ..., other => ... }` for months; `if` chains for percentages.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+Check the range first. Then `n as u8` is safe, or `match u8::try_from(n)`.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+The `From` impl is one line: wrap `e` in a variant.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+`let Some((item, quantity)) = line.split_once(':') else { return Err(...); };`
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+`quantity.parse()?` for the number, `line.parse::<Order>()?` in the loop.
+
+</details>

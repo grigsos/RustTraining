@@ -3,6 +3,7 @@
 # For each topic: every solution passes, and every starter compiles but fails its tests.
 set -uo pipefail
 cd "$(dirname "$0")"
+export PATH="$HOME/.cargo/bin:$PATH"
 if [ $# -eq 0 ]; then set -- $(ls topics); fi
 bad=0
 for t in "$@"; do

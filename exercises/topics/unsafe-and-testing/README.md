@@ -61,22 +61,92 @@ In exercise 04, also run your own tests with `--lib ex04` instead of `--test ex0
 
 ## Hints
 
-<details><summary>01: hint 1</summary>Deal with zero people before you divide.</details>
-<details><summary>01: hint 2</summary>`/` gives the share and `%` the leftover. Start with `let mut shares = Vec::new();`.</details>
-<details><summary>01: hint 3</summary>Loop `for i in 0..people` and push `share + 1` while `i < rest`. For money: `format!("{}.{:02}", ..., ...)`.</details>
+<details><summary>01: hint 1</summary>
 
-<details><summary>02: hint 1</summary>`assert!(condition, "message")` panics with that message.</details>
-<details><summary>02: hint 2</summary>Convert with `u64::from(part)` before multiplying by 100, and back with `as u32`.</details>
-<details><summary>02: hint 3</summary>`checked_percent` returns `None` for the two bad cases, else `Some(percent(part, whole))`.</details>
+Deal with zero people before you divide.
 
-<details><summary>03: hint 1</summary>A `match` with ranges such as `1..=500` keeps the boundaries readable.</details>
-<details><summary>03: hint 2</summary>Build the slug one `char` at a time from an empty `String::new()`.</details>
-<details><summary>03: hint 3</summary>Push `-` only if the slug is not empty and does not already end with `-`. Pop a final one.</details>
+</details>
 
-<details><summary>04: hint 1</summary>`raw.trim().to_lowercase()` does the cleaning.</details>
-<details><summary>04: hint 2</summary>Return `Err(...)` early for each rule, then `Ok(name)`. `"a".repeat(13)` makes a long input.</details>
-<details><summary>04: hint 3</summary>`for c in name.chars()`, and return `Err(UsernameError::BadCharacter(c))` at the first bad one.</details>
+<details><summary>01: hint 2</summary>
 
-<details><summary>05: hint 1</summary>Write the `if` that rejects bad cases first; the `unsafe` block comes after it.</details>
-<details><summary>05: hint 2</summary>The last index is `values.len() - 1`, which only works when the slice is not empty.</details>
-<details><summary>05: hint 3</summary>`unsafe { *values.as_ptr().add(index) }`, after checking `index < values.len()`.</details>
+`/` gives the share and `%` the leftover. Start with `let mut shares = Vec::new();`.
+
+</details>
+
+<details><summary>01: hint 3</summary>
+
+Loop `for i in 0..people` and push `share + 1` while `i < rest`. For money: `format!("{}.{:02}", ..., ...)`.
+
+</details>
+
+<details><summary>02: hint 1</summary>
+
+`assert!(condition, "message")` panics with that message.
+
+</details>
+
+<details><summary>02: hint 2</summary>
+
+Convert with `u64::from(part)` before multiplying by 100, and back with `as u32`.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+`checked_percent` returns `None` for the two bad cases, else `Some(percent(part, whole))`.
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+A `match` with ranges such as `1..=500` keeps the boundaries readable.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+Build the slug one `char` at a time from an empty `String::new()`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+Push `-` only if the slug is not empty and does not already end with `-`. Pop a final one.
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+`raw.trim().to_lowercase()` does the cleaning.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+Return `Err(...)` early for each rule, then `Ok(name)`. `"a".repeat(13)` makes a long input.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+`for c in name.chars()`, and return `Err(UsernameError::BadCharacter(c))` at the first bad one.
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Write the `if` that rejects bad cases first; the `unsafe` block comes after it.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+The last index is `values.len() - 1`, which only works when the slice is not empty.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+`unsafe { *values.as_ptr().add(index) }`, after checking `index < values.len()`.
+
+</details>

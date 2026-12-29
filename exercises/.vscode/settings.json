@@ -1,0 +1,4 @@
+{
+  // Keeps the answers out of search and quick open (Cmd+P). You can still open them by hand.
+  "search.exclude": { "**/solutions": true, "**/target": true }
+}

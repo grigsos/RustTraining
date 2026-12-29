@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Learner's helper. Works offline and never changes your files.
+#   ./ex                    progress in every topic
+#   ./ex basics             progress in one topic
+#   ./ex basics 3           check exercise 3
+#   ./ex basics 3 clock     run only the tests that use the function `clock`
+#   ./ex answer basics 3    your code next to the answer (- yours, + answer)
+# Exercise 3 is checked on its own: unfinished code in exercise 2 does not matter.
+set -uo pipefail
+cd "$(dirname "$0")"
+export PATH="$HOME/.cargo/bin:$PATH"
+limit=${EX_TIMEOUT:-30}
+
+die() { echo "$*" >&2; exit 2; }
+check_topic() { [ -d "topics/$1/src" ] || die "No topic '$1'. Topics: $(ls topics | tr '\n' ' ')"; }
+number() { local n=${1#ex}; printf 'ex%02d' "$((10#$n))" 2>/dev/null; }
+check_ex() { [ -f "topics/$1/src/$2.rs" ] || die "No exercise '$2' in $1."; }
+
+# Your version of one exercise; the other exercises in the topic use the answers,
+# so that they always compile.
+one() { # topic exNN [cargo test arguments]
+  local t=$1 e=$2; shift 2
+  cargo test --offline -p "$t" --features "solutions,mine-$e" --test "$e" "$@"
+}
+
+# Stops a test that never ends (a channel or lock can wait forever).
+limited() {
+  set -m
+  "$@" & local pid=$! waited=0
+  set +m
+  trap 'kill -- "-$pid" 2>/dev/null; exit 130' INT TERM
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$((limit * 20))" ]; then
+      kill -- "-$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+      echo "STOPPED after $limit seconds: something waits forever."
+      return 1
+    fi
+    sleep 0.05; waited=$((waited + 1))
+  done
+  trap - INT TERM
+  wait "$pid"
+}
+
+state() { # cargo output for one exercise
+  local sum passed failed
+  sum=$(printf '%s\n' "$1" | grep '^test result:' | tail -1)
+  passed=$(printf '%s' "$sum" | sed -n 's/.* \([0-9]*\) passed.*/\1/p')
+  failed=$(printf '%s' "$sum" | sed -n 's/.* \([0-9]*\) failed.*/\1/p')
+  if [ -z "$sum" ]; then
+    case $1 in *STOPPED*) echo "never ends" ;; *) echo "does not compile" ;; esac
+  elif [ "$failed" = 0 ]; then echo "done"
+  elif [ "$passed" = 0 ]; then echo "-"
+  else echo "$passed of $((passed + failed)) tests pass"; fi
+}
+
+progress() { # topic
+  local t=$1 f e all st out results i=0 done_=0
+  all=$(ls "topics/$t"/tests/ex[0-9][0-9].rs | wc -l | tr -d ' ')
+  # Quick way: the whole topic at once. If that fails, one exercise at a time.
+  out=$(limited cargo test --offline --no-fail-fast -p "$t" --test 'ex*' 2>&1)
+  results=$(printf '%s\n' "$out" | grep '^test result:')
+  for f in "topics/$t"/tests/ex[0-9][0-9].rs; do
+    e=$(basename "$f" .rs); i=$((i + 1))
+    if [ "$(printf '%s\n' "$results" | wc -l | tr -d ' ')" = "$all" ]; then
+      st=$(state "$(printf '%s\n' "$results" | sed -n "${i}p")")
+    else st=$(state "$(limited one "$t" "$e" 2>&1)"); fi
+    [ "$st" = "done" ] && done_=$((done_ + 1))
+    [ -n "${details:-}" ] && printf '  %s  %s\n' "$e" "$st"
+  done
+  printf '%-24s %s of %s done\n' "$t" "$done_" "$all"
+}
+
+case $# in
+0) for t in basics types-and-strings control-flow collections enums ownership modules \
+     error-handling traits-and-generics conversions closures-and-iterators concurrency \
+     unsafe-and-testing python-patterns idioms capstone; do progress "$t"; done ;;
+1) case $1 in -h|--help|help) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 0 ;; esac
+   check_topic "$1"; details=1; progress "$1" ;;
+*)
+  if [ "$1" = answer ]; then
+    [ $# -eq 3 ] || die "Usage: ./ex answer TOPIC NUMBER"
+    e=$(number "$3"); check_topic "$2"; check_ex "$2" "$e"
+    # Skip the header comment, which the answers do not have.
+    diff -U 1000 -L "yours: topics/$2/src/$e.rs" -L "answer: topics/$2/solutions/$e.rs" \
+      <(grep -v '^//!' "topics/$2/src/$e.rs") <(grep -v '^//!' "topics/$2/solutions/$e.rs")
+    exit 0
+  fi
+  e=$(number "$2"); check_topic "$1"; check_ex "$1" "$e"
+  if [ $# -eq 2 ]; then limited one "$1" "$e"; exit $?; fi
+  # Test names are sentences, so find the tests whose body mentions the function.
+  names=$(awk -v fn="$3" '
+    /^fn / { name = $2; sub(/\(.*/, "", name); on = 1; next }
+    /^}/ { on = 0 }
+    on && $0 ~ ("(^|[^A-Za-z0-9_])" fn "([^A-Za-z0-9_]|$)") && !seen[name]++ { print name }
+  ' "topics/$1/tests/$e.rs")
+  [ -n "$names" ] || die "No test in topics/$1/tests/$e.rs uses '$3'. Try: ./ex $1 $2"
+  limited one "$1" "$e" -- --exact $names ;;
+esac

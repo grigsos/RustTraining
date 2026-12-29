@@ -63,37 +63,92 @@ Run one: `cargo test --offline -p types-and-strings --test ex01`
 | `src/ex05.rs` | Formatting | medium |
 
 ## Hints
-<details><summary>ex01</summary>
+<details><summary>01: hint 1</summary>
 
-1. Which conversion has to happen before the division?
-2. Use `f64::from`, `.round()` and `as`.
-3. `(dollars * 100.0).round() as u64`; for the last one, `n as u8`.
+Which conversion has to happen before the division?
+
 </details>
 
-<details><summary>ex02</summary>
+<details><summary>01: hint 2</summary>
 
-1. Match each function to a row of the overflow table.
-2. `order_total` needs a checked method and then a fallback.
-3. `price.checked_mul(quantity).unwrap_or(0)`
+Use `f64::from`, `.round()` and `as`.
+
 </details>
 
-<details><summary>ex03</summary>
+<details><summary>01: hint 3</summary>
 
-1. Look for string methods that do what Python's `strip`, `lower` and `split` do.
-2. `trim`, `to_lowercase`, `push`, `push_str`, `split_whitespace`.
-3. `line.split_whitespace().next().unwrap_or("")`
+`(dollars * 100.0).round() as u64`; for the last one, `n as u8`.
+
 </details>
 
-<details><summary>ex04</summary>
+<details><summary>02: hint 1</summary>
 
-1. Bytes and characters are counted by different calls.
-2. `len()`, `chars().count()`, `chars().next()`, `chars().take(n)`.
-3. `s.chars().take(limit).collect()`
+Match each function to a row of the overflow table.
+
 </details>
 
-<details><summary>ex05</summary>
+<details><summary>02: hint 2</summary>
 
-1. Copy the Python f-string, then adjust.
-2. Drop the `f` in `.2f`. Compute the percentage in a `let` first.
-3. `format!("{item:<8}|{price:>7.2}")`
+`order_total` needs a checked method and then a fallback.
+
+</details>
+
+<details><summary>02: hint 3</summary>
+
+`price.checked_mul(quantity).unwrap_or(0)`
+
+</details>
+
+<details><summary>03: hint 1</summary>
+
+Look for string methods that do what Python's `strip`, `lower` and `split` do.
+
+</details>
+
+<details><summary>03: hint 2</summary>
+
+`trim`, `to_lowercase`, `push`, `push_str`, `split_whitespace`.
+
+</details>
+
+<details><summary>03: hint 3</summary>
+
+`line.split_whitespace().next().unwrap_or("")`
+
+</details>
+
+<details><summary>04: hint 1</summary>
+
+Bytes and characters are counted by different calls.
+
+</details>
+
+<details><summary>04: hint 2</summary>
+
+`len()`, `chars().count()`, `chars().next()`, `chars().take(n)`.
+
+</details>
+
+<details><summary>04: hint 3</summary>
+
+`s.chars().take(limit).collect()`
+
+</details>
+
+<details><summary>05: hint 1</summary>
+
+Copy the Python f-string, then adjust.
+
+</details>
+
+<details><summary>05: hint 2</summary>
+
+Drop the `f` in `.2f`. Compute the percentage in a `let` first.
+
+</details>
+
+<details><summary>05: hint 3</summary>
+
+`format!("{item:<8}|{price:>7.2}")`
+
 </details>
