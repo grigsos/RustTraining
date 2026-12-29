@@ -24,6 +24,18 @@ Then open this `exercises` folder once in your editor, so rust-analyzer can inde
    ```
 4. Stuck? Open the hints one at a time. The answer is in `solutions/ex01.rs`.
 
+Each file has several small functions. To test only one, add part of its test's name:
+
+```bash
+cargo test --offline -p basics --test ex01 adds
+```
+
+To run the tests against the official solutions instead of your code (your files are not changed):
+
+```bash
+cargo test --offline -p basics --test ex01 --features solutions
+```
+
 A panic saying `not yet implemented` only means a `todo!()` is left.
 
 ## Topics, in order
@@ -49,7 +61,8 @@ That is 79 exercises. `./check.sh` is for maintainers: it expects untouched star
 
 ## Reading offline
 
-- The book: `cargo xtask build` from the repository root, then open `site/python-book/index.html`. The "Run" buttons need internet.
+- The book: `tools/build_offline.sh` from the repository root (needs `mdbook` and `mdbook-mermaid`), then open
+  `site/python-book-2026/index.html`. The "Run" buttons need internet.
 - Rust's own documentation: `rustup doc`, or `rustup doc --std` for the standard library.
 - What a compiler error means: `rustc --explain E0382`
 
