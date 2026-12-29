@@ -126,7 +126,8 @@ If the compiler suggests adding `'static` to one of your references, it is rarel
 ## Smart Pointers
 
 A *smart pointer* is a struct that points to a value and also manages it. When it is dropped, it cleans up.
-You can use it almost as if it were the value: `folder.name` works on a `Folder` and on a `Box<Folder>`.
+With `Box` and `Rc` you can work almost as if you had the value itself: `folder.name` works on a `Folder` and on a `Box<Folder>`.
+The trait behind that is `Deref`. (`RefCell` and `Weak` make you ask first, as you will see.)
 
 We build one example in four steps: folders on a disk. This is the Python version, and it does everything at once:
 

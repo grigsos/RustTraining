@@ -172,7 +172,8 @@ it stops at the first `Err`, and you can put a `?` behind it.
 
 ## `tokio::spawn` — Start a Task in the Background
 
-`tokio::spawn` is the twin of `create_task`. The task starts without an `await`, and you can collect its result later:
+`tokio::spawn` is the twin of `create_task`. You do not have to `await` it to get it going, and you can collect its result later.
+One difference: an asyncio task first runs when your code reaches its next `await`. A tokio task may start at once, on another thread:
 
 ```python
 # Python — create_task
@@ -272,7 +273,7 @@ async fn fetch(name: &str, millis: u64) -> String {
 async fn main() {
     let mut set = JoinSet::new();
     for (name, millis) in [("slow", 200), ("fast", 100)] {
-        set.spawn(fetch(name, millis));
+        set.spawn(fetch(name, millis));  // &str is fine here: literals are 'static (Ch. 15)
     }
 
     while let Some(result) = set.join_next().await {
@@ -363,7 +364,7 @@ When `main` returns, the runtime shuts down and stops the tasks that are still w
 
 A task can only make room for others at an `.await`. Code that computes for a long time, or that sleeps with `std::thread::sleep`,
 keeps its worker thread busy, and other tasks wait. It is the same mistake as `time.sleep` in `asyncio`.
-Tokio has a separate group of threads for such work:
+Tokio has a separate group of threads for such work. (Work that has started there cannot be cancelled: a `timeout` only stops *waiting* for it.)
 
 ```python
 # Python — to_thread moves blocking work out of the event loop
@@ -469,7 +470,7 @@ async fn main() {
     while let Some(joined) = set.join_next().await {
         match joined {
             Ok((url, Ok(size))) => println!("{url}: {size} characters"),
-            Ok((url, Err(e))) => eprintln!("{url}: {e}"),  // the request failed
+            Ok((url, Err(e))) => eprintln!("{url}: {e}"),  // no connection, for example (a 404 page is still Ok)
             Err(e) => eprintln!("task failed: {e}"),       // the task panicked
         }
     }
