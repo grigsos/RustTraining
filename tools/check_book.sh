@@ -9,6 +9,7 @@
 # Lines starting with `# ` are compiled but hidden from the reader.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+export PATH="$HOME/.cargo/bin:$PATH"   # rustup installs here
 bad=0
 python3 tools/check_links.py || bad=1
 cargo build -q --manifest-path tools/snippet-deps/Cargo.toml || exit 1
