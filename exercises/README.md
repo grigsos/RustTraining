@@ -84,8 +84,10 @@ That is 79 exercises. `./check.sh` is for maintainers: it expects untouched star
 
 ## Reading offline
 
-- The book: `tools/build_offline.sh` from the repository root (needs `mdbook` and `mdbook-mermaid`), then open
-  `site/python-book-2026/index.html`. The "Run" buttons need internet.
+- The book with working Run buttons: `uv run tools/play.py` from the repository root. It opens your browser and runs
+  Python with uv and Rust with your own compiler, so no internet is needed. Stop it with Ctrl+C.
+- The book without buttons: open `site/python-book-2026/index.html`.
+- To refresh both after changes to the book: `tools/build_offline.sh` (needs `mdbook` and `mdbook-mermaid`).
 - Rust's own documentation: `rustup doc`, or `rustup doc --std` for the standard library.
 - What a compiler error means: `rustc --explain E0382`
 

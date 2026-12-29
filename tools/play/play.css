@@ -1,0 +1,22 @@
+/* Uses mdBook's own theme colours, so it follows light, rust, coal, navy and ayu. */
+.play-on .playground .play-button { display: none; }   /* ours replaces it */
+.play-bar, .play-tabs { display: flex; flex-wrap: wrap; gap: .4em; margin: -.6em 0 1em; font-size: .8em; }
+.play-tabs { margin: 1em 0 -.4em; }
+.play-btn {
+    font: inherit; padding: .15em .7em; cursor: pointer; color: var(--fg);
+    background: var(--quote-bg); border: 1px solid var(--quote-border); border-radius: 4px;
+}
+.play-btn:hover, .play-btn[aria-pressed="true"] { border-color: var(--links); color: var(--links); }
+.play-btn[hidden], .play-output[hidden] { display: none; }
+.play-output {
+    margin: -.4em 0 1.2em; padding: .6em .8em; overflow-x: auto; font-size: .8em; line-height: 1.45;
+    background: var(--quote-bg); border-left: 4px solid #2da44e;
+}
+.play-output.play-bad { border-left-color: #cf222e; }
+.play-label { display: block; opacity: .7; font-style: italic; }
+.play-pair[data-view="python"] .play-rust, .play-pair[data-view="rust"] .play-python { display: none; }
+code[contenteditable]:not([contenteditable="false"]) { outline: 1px dashed var(--links); }
+@media print {
+    .play-bar, .play-tabs { display: none; }
+    .play-pair > div { display: block !important; }
+}
