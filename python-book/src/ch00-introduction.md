@@ -1,19 +1,24 @@
 # Rust for Python Programmers: Complete Training Guide
 
-A comprehensive guide to learning Rust for developers with Python experience. This guide
-covers everything from basic syntax to advanced patterns, focusing on the conceptual shifts
-required when moving from a dynamically-typed, garbage-collected language to a statically-typed
-systems language with compile-time memory safety.
+You know Python. This book teaches you Rust by showing what stays the same and what changes. Almost every chapter
+ends with exercises that you can do straight away.
 
 ## How to Use This Book
 
 **Self-study format**: Work through Part I (ch 1–5) first — it maps closely to Python concepts you already know. Part II (ch 6–11) starts with ownership, the idea the rest of Rust builds on. Part III (ch 12–16) covers traits, conversions, iterators, smart pointers and testing, Part IV (ch 17–18) threads and async, and Part V (ch 19–21) using Rust and Python together. Part VI (ch 22) is the capstone.
 
+**How to read the code:** most examples come in pairs.
+
+- 🐍 **Python first, quickly.** It shows something you already know. A glance is enough.
+- 🦀 **Then the Rust, slowly.** It does the same job. This is the part to read, and the sentence above the pair says what to look for.
+- A Rust block on its own shows something Python does not have.
+- If a label says that a block **does not compile on purpose**, the error is the lesson.
+
 **Pacing recommendations:**
 
 | Chapters | Topic | Suggested Time | Checkpoint |
 |----------|-------|---------------|------------|
-| 1–5 | Setup, types, strings, control flow, functions | 1–2 days | You can write a CLI temperature converter in Rust |
+| 1–5 | Setup, types, strings, control flow, functions | 1–2 days | You can write small functions with `if`, loops and `match` |
 | 6 | Ownership and borrowing | 1–2 days | You can explain *why* `let s2 = s1` invalidates `s1` |
 | 7–9 | Structs, enums, pattern matching, collections | 1–2 days | You can define an enum with data and `match` exhaustively on it |
 | 10–11 | Error handling, modules | 1 day | You can create a multi-file project that propagates errors with `?` |
@@ -32,6 +37,10 @@ systems language with compile-time memory safety.
 - The [Rust Playground](https://play.rust-lang.org/) lets you run code without a local install
 - The exercises work offline after a one-time setup, described in `exercises/README.md`
 
+**Your progress:** **My progress**, at the top of every page, shows what you read, what you solved and what to do again. An exercise
+comes back on that list when you needed the answer. At the end of a chapter you can say that you have read it, and with the 🔖 next to a heading you
+save a section to read again. It works when you open the book with `tools/play.py`, and it stays on your computer.
+
 **Difficulty indicators:**
 - 🟢 **Beginner** — Direct translation from Python concepts
 - 🟡 **Intermediate** — Requires understanding ownership or traits
@@ -42,6 +51,41 @@ systems language with compile-time memory safety.
 - Re-read the relevant section; concepts like ownership (ch 6) often click on the second pass
 - The [Rust standard library docs](https://doc.rust-lang.org/std/) are excellent — search for any type or method
 - For deeper async patterns, see the companion [Async Rust Training](https://microsoft.github.io/RustTraining/async-book/)
+
+## The System You Work On
+
+The exercises are not loose puzzles. They all belong to one program: the **nightly job** of a company with twelve cafés.
+
+All day long, the tills in the cafés send their orders. An order is one line of text: a number, a note, and whether the payment
+worked.
+
+```text
+1042;no sugar;paid
+1043;;failed
+1044;card failed, gave cash;PAID
+1045;to go;open
+```
+
+Every night, your program reads those lines, checks which payments failed, adds up the money, and writes a report for the owner:
+
+```mermaid
+flowchart LR
+    T["Tills<br/>send orders"] --> R["Read<br/>text to numbers"] --> C["Check<br/>paid or failed?"] --> A["Add up<br/>prices, discounts"] --> O["Report<br/>for the owner"]
+    style T fill:#ffeeba
+    style O fill:#d4edda
+```
+
+Each exercise is one small piece of this, and the exercise page shows which one.
+
+| Chapter | What you build |
+|---------|----------------|
+| 2 | The job starts, writes its log and counts an order |
+| 3 | Prices, percentages, stock and hours, without wrong numbers |
+| 4 | Reading the lines from the tills, and writing lines for the report |
+| 5 | Rules for discounts and failed payments, and at the end: closing a whole day |
+| 6 | Passing the list of orders from step to step without copying or losing it |
+
+From Ch. 7 on, the exercises are still separate ones.
 
 ---
 

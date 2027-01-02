@@ -5,63 +5,59 @@
 >
 > **Difficulty:** 🟢 Beginner
 
+`if`, `for` and `while` work as you expect. New is that almost everything in Rust gives back a value, even an `if`.
+
 ### if/else
+
+The logic is the same. Look for the braces, and for `else if`.
 
 ```python
 # Python
-temperature = 72
+failed = 3
 
-if temperature > 100:
-    print("Too hot!")
-elif temperature < 0:
-    print("Too cold!")
+if failed > 100:
+    print("The bank is down")
+elif failed > 0:
+    print("Some orders failed")
 else:
-    print("Just right")
+    print("All paid")
 ```
 
 ```rust
 // Rust — braces required, no colons, `else if` not `elif`
-let temperature = 72;
+let failed = 3;
 
-if temperature > 100 {
-    println!("Too hot!");
-} else if temperature < 0 {
-    println!("Too cold!");
+if failed > 100 {
+    println!("The bank is down");
+} else if failed > 0 {
+    println!("Some orders failed");
 } else {
-    println!("Just right");
+    println!("All paid");
 }
 ```
 
 ### Important Differences
+
+Python accepts anything as a condition, and `0`, `""`, `[]` and `None` count as false. In Rust a condition
+must be a `bool`, so you write out the check that Python does for you:
+
 ```rust
-// Condition must be a bool — no truthy/falsy
-let x = 42;
-// if x { }          // ❌ Error: expected `bool`, found integer
-if x != 0 { }        // ✅ Explicit comparison required
+let failed = 3;
+// if failed { }            // ❌ Error: expected `bool`, found integer
+if failed != 0 { }          // ✅ Say what you mean
 
-// In Python, these are all falsy:
-// if []:      → False    (empty list)
-// if "":      → False    (empty string)
-// if 0:       → False    (zero)
-// if None:    → False
-
-// In Rust, ONLY bool works in conditions:
-let items: Vec<i32> = vec![];   // Vec = Rust's list, see Ch. 9
-// if items { }           // ❌ Error
-if !items.is_empty() { }  // ✅ Explicit check
-
-let name = "";
-// if name { }             // ❌ Error
-if !name.is_empty() { }    // ✅ Explicit check
+let note = "";
+// if note { }              // ❌ Error
+if !note.is_empty() { }     // ✅ `!` is Python's `not`
 ```
 
 Python's `and`, `or` and `not` are written `&&`, `||` and `!`:
 
 ```rust
-let age = 70;
-let student = false;
-if student || age >= 65 {
-    println!("reduced price");
+let cups = 2;
+let member = true;
+if member || cups >= 5 {
+    println!("this order gets a discount");
 }
 ```
 
@@ -72,69 +68,44 @@ if student || age >= 65 {
 Most things in Rust are expressions: `if`, `match`, `loop` and plain `{ }` blocks all give
 a value. This is a big shift from Python, where `if` and `match` are statements.
 
-```python
-# Python — if is a statement (except the ternary)
-temperature = 72
+### `if` Gives a Value
 
-if temperature > 100:
-    status = "hot"
+In Python you need either four lines or the special one-line form. In Rust the normal `if` does both:
+
+```python
+# Python — if is a statement (except the one-line form)
+failed = 3
+
+if failed > 0:
+    status = "check"
 else:
     status = "ok"
 
-# Or ternary (limited to one expression):
-status = "hot" if temperature > 100 else "ok"
+status = "check" if failed > 0 else "ok"   # the same in one line
 ```
 
 ```rust
-// Rust — if is an expression, so there is no separate ternary
-let temperature = 72;
-
-let status = if temperature > 100 { "hot" } else { "ok" };
-
-// Blocks are expressions — the last line (without semicolon) is the value
-let value = {
-    let x = 5;
-    let y = 10;
-    x + y    // No semicolon → this is the value of the block (15)
-};
-
-// match is an expression too
-let description = match temperature {
-    t if t > 100 => "boiling",
-    t if t > 50 => "hot",
-    t if t > 20 => "warm",
-    _ => "cold",             // `_` matches anything, like Python's `case _:`
-};
-
-println!("{status}, {value}, {description}");  // ok, 15, hot
+// Rust — if is an expression: the value of the chosen branch goes into `status`
+let failed = 3;
+let status = if failed > 0 { "check" } else { "ok" };
+println!("{status}");    // check
 ```
 
-The following diagram illustrates the core difference between Python's statement-based and Rust's expression-based control flow:
+### Blocks Give a Value
 
-```mermaid
-flowchart LR
-    subgraph Python ["Python — Statements"]
-        P1["if condition:"] --> P2["result = 'yes'"]
-        P1 --> P3["result = 'no'"]
-        P2 --> P4["result used later"]
-        P3 --> P4
-    end
+Any pair of braces does this. The last line, **without a semicolon**, is the value of the block:
 
-    Python ~~~ Rust
-    subgraph Rust ["Rust — Expressions"]
-        R1["let result = if cond"] --> R2["{ #quot;yes#quot; }"]
-        R1 --> R3["{ #quot;no#quot; }"]
-        R2 --> R4["value returned directly"]
-        R3 --> R4
-    end
-    style Python fill:#ffeeba
-    style Rust fill:#d4edda
+```rust
+let total = {
+    let coffee = 2 * 300;
+    let delivery = 100;
+    coffee + delivery    // No semicolon → this is the value of the block
+};
+println!("{total}");     // 700
 ```
 
-> **The semicolon rule**: In Rust, the last expression in a block **without a semicolon**
-> is the block's return value. Adding a semicolon makes it a statement, and the block
+> **The semicolon rule**: Adding a semicolon to that last line makes it a statement, and the block
 > gives `()` instead: Rust's "nothing", close to Python's `None`.
-> This trips up Python developers initially — it's like an implicit `return`.
 
 One semicolon too many is a mistake everybody makes in the first week:
 
@@ -144,6 +115,37 @@ fn add_one(x: i32) -> i32 {
 }             //    help: remove this semicolon to return this value
 ```
 
+### `match` Gives a Value Too
+
+Read each line as "if it looks like this, the value is that". It is close to Python's `match`, but it gives a
+value, and it must cover every case:
+
+```python
+# Python — match is a statement, and may forget a case
+day = 6
+match day:
+    case 6 | 7:
+        kind = "weekend"
+    case 1 | 2 | 3 | 4 | 5:
+        kind = "weekday"
+    case _:
+        kind = "no such day"
+print(kind)   # weekend
+```
+
+```rust
+// Rust — the value of the matching line goes into `kind`
+let day = 6;
+let kind = match day {
+    6 | 7 => "weekend",       // 6 or 7
+    1..=5 => "weekday",       // 1 up to and including 5
+    _ => "no such day",       // everything else
+};
+println!("{kind}");   // weekend
+```
+
+Leave out the `_` line, and the program does not compile: what should happen for day 8?
+
 > 📌 **See also**: [Ch. 8 — Enums and Pattern Matching](ch08-enums-and-pattern-matching.md) shows what else `match` can do.
 
 ***
@@ -151,44 +153,53 @@ fn add_one(x: i32) -> i32 {
 ## Loops and Iteration
 
 ### for Loops
+
+`range(5)` becomes `0..5`, and `enumerate` becomes a method. The rest is the same.
+
 ```python
 # Python
-for i in range(5):
-    print(i)
+for till in range(5):
+    print(till)
 
-items = ["a", "b", "c"]
-for item in items:
-    print(item)
+for status in ["paid", "failed", "open"]:
+    print(status)
 
-for i, item in enumerate(items):
-    print(f"{i}: {item}")
-
-for key, value in {"x": 1, "y": 2}.items():
-    print(f"{key} = {value}")
+statuses = ["paid", "failed", "open"]
+for i, status in enumerate(statuses):
+    print(f"{i}: {status}")
 ```
 
 ```rust
 // Rust
-use std::collections::HashMap;
-
-for i in 0..5 {                           // range(5) → 0..5
-    println!("{i}");                      // like an f-string, but plain names only
+for till in 0..5 {
+    println!("{till}");
 }
 
-let items = vec!["a", "b", "c"];
-for item in &items {                      // `&` = just looking; without it the loop uses up the list (Ch. 6)
-    println!("{item}");
+for status in ["paid", "failed", "open"] {
+    println!("{status}");
 }
 
-for (i, item) in items.iter().enumerate() {  // enumerate()
-    println!("{i}: {item}");
+let statuses = ["paid", "failed", "open"];
+for (i, status) in statuses.iter().enumerate() {
+    println!("{i}: {status}");
 }
+```
 
-// HashMap iteration
-let map = HashMap::from([("x", 1), ("y", 2)]);
-for (key, value) in &map {                // Order is NOT preserved, unlike dict
-    println!("{key} = {value}");
+`.iter()` walks through a list and leaves the list as it is, and `.enumerate()` adds the numbers.
+
+### Adding Up in a Loop
+
+This is the loop you will write most often: start at 0, add in every round, and use the result at the end.
+The total changes, so it needs `mut`:
+
+```rust
+let mut total = 0;
+for amount in [450, 300, 250] {
+    if amount >= 300 {
+        total += amount;
+    }
 }
+println!("{total}");   // 750
 ```
 
 ### Range Syntax
@@ -202,60 +213,57 @@ for (key, value) in &map {                // Order is NOT preserved, unlike dict
 | `range(9, -1, -1)` | `(0..10).rev()` | Backwards (`10..0` is simply empty) |
 
 ### while Loops
+
+`while` works the same. New is `loop`: it runs until a `break`, and the `break` can hand back a value.
+The second loop doubles the waiting time until it is more than 50 minutes:
+
 ```python
 # Python
-count = 0
-while count < 5:
-    print(count)
-    count += 1
+left = 3
+while left > 0:
+    print(f"{left} tries left")
+    left -= 1
 
-# Infinite loop
-n = 1
+wait = 1
 while True:
-    if n * n > 50:
-        square = n * n  # Save the result, then leave
+    if wait > 50:
         break
-    n += 1
-
-print(square)  # 64
+    wait *= 2
+print(wait)  # 64
 ```
 
 ```rust
 // Rust
-let mut count = 0;
-while count < 5 {
-    println!("{count}");
-    count += 1;
+let mut left = 3;
+while left > 0 {
+    println!("{left} tries left");
+    left -= 1;
 }
 
-// Infinite loop — use `loop`, not `while true`
-let mut n = 1;
-let square = loop {     // loop can return a value! (Python can't do this)
-    if n * n > 50 {
-        break n * n;    // `break` with a value — like return for loops
+let mut wait = 1;
+let longest = loop {     // use `loop`, not `while true`
+    if wait > 50 {
+        break wait;      // leaves the loop, and `wait` becomes its value
     }
-    n += 1;
+    wait *= 2;
 };
-
-println!("{square}");   // 64
+println!("{longest}");   // 64
 ```
 
 A plain `break;` and `continue;` work just as they do in Python.
 
 ### List Comprehensions vs Iterator Chains
 
-Rust has no comprehension syntax. You chain methods instead. Here is a first taste:
+Rust has no comprehension syntax. You chain methods instead. This is only a first taste, and you do not need to write it yet:
 
 ```python
-# Python — list comprehensions
-squares = [x**2 for x in range(10)]
-evens = [x for x in range(20) if x % 2 == 0]
+# Python — list comprehension
+doubled = [x * 2 for x in range(5)]
 ```
 
 ```rust
-// Rust — iterator chains (.map, .filter, .collect)
-let squares: Vec<i32> = (0..10).map(|x| x * x).collect();        // |x| x * x is a lambda
-let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();  // collect() builds the Vec
+// Rust — iterator chain
+let doubled: Vec<i32> = (0..5).map(|x| x * 2).collect();   // |x| x * 2 is a lambda, Vec is Rust's list
 ```
 
 > 📌 **See also**: [Ch. 14 — Closures and Iterators](ch14-closures-and-iterators.md) covers closures, laziness and longer chains.
@@ -264,101 +272,96 @@ let evens: Vec<i32> = (0..20).filter(|x| x % 2 == 0).collect();  // collect() bu
 
 ## Functions and Type Signatures
 
+You have read a few functions already. Here are the rules: every parameter has a type, and the last line is the result.
+
 ### Function Signatures
+
+Look at the last line of each function: `report_line` ends without a semicolon and gives back a text, `log` gives back nothing.
+
 ```python
 # Python — types are optional hints, not enforced at runtime
-from collections.abc import Callable
+def report_line(order: int, status: str) -> str:
+    return f"order {order}: {status}"
 
+def log(message: str) -> None:
+    print(f"[log] {message}")
 
-def greet(name: str, greeting: str = "Hello") -> str:
-    return f"{greeting}, {name}!"
-
-# *args (and **kwargs)
-def sum_all(*numbers: int) -> int:
-    return sum(numbers)
-
-# First-class functions
-def apply(f: Callable[[int], int], x: int) -> int:
-    return f(x)
-
-result = apply(lambda x: x * 2, 5)  # 10
+log(report_line(1042, "paid"))   # [log] order 1042: paid
 ```
 
 ```rust
-// Rust — parameter types REQUIRED, no defaults
-fn greet(name: &str, greeting: &str) -> String {
-    format!("{greeting}, {name}!")
+// Rust — parameter types REQUIRED
+fn report_line(order: u32, status: &str) -> String {
+    format!("order {order}: {status}")
 }
 
-// No default arguments — one way is an Option (Some(value) or None, see Ch. 8)
-fn greet_with_default(name: &str, greeting: Option<&str>) -> String {
-    let greeting = greeting.unwrap_or("Hello");
-    format!("{greeting}, {name}!")
-}
-
-// No *args/**kwargs — use slices or structs
-fn sum_all(numbers: &[i32]) -> i32 {    // &[i32] = a view of a list of i32
-    numbers.iter().sum()
-}
-
-// No return value? Leave out the `->`
-fn log(message: &str) {
+fn log(message: &str) {          // Nothing to return? Leave out the `->`
     println!("[log] {message}");
 }
 
-// First-class functions: `impl Fn` accepts any function or closure (Ch. 14)
-fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 {
-    f(x)
+fn main() {
+    log(&report_line(1042, "paid"));   // [log] order 1042: paid
 }
+```
 
-let result = apply(|x| x * 2, 5);  // 10
-# assert_eq!(result, 10);
-# assert_eq!(greet_with_default("Ada", None), greet("Ada", "Hello"));
-# assert_eq!(sum_all(&[1, 2, 3]), 6);
-# log("done");
+Two things you may miss: Rust has no default arguments and no `*args`. Later chapters show what to use instead.
+
+Parameters are fixed, like any variable. To change one, make your own copy first:
+
+```rust
+fn countdown(from: u32) {
+    let mut left = from;     // our own copy, and this one may change
+    while left > 0 {
+        println!("{left}");
+        left -= 1;
+    }
+}
+# countdown(2);
 ```
 
 ### Return Values
+
+Use `return` only to leave early. The normal result is the last line.
+
 ```python
-# Python — return is explicit, None is implicit
-def divide(a: float, b: float) -> float | None:
-    if b == 0:
-        return None  # Or raise an exception
-    return a / b
+# Python
+def delivery(cups: int) -> int:
+    if cups >= 10:
+        return 0       # large orders travel for free
+    return 100 + cups * 20
 ```
 
 ```rust
-// Rust — last expression is the return value (no semicolon)
-fn divide(a: f64, b: f64) -> Option<f64> {
-    if b == 0.0 {
-        return None;    // Early return — this one needs the `return` keyword
+// Rust
+fn delivery(cups: u32) -> u32 {
+    if cups >= 10 {
+        return 0;      // Early return — this one needs the `return` keyword
     }
-    Some(a / b)         // Last expression — implicit return
+    100 + cups * 20    // Last line — no `return`, no semicolon
 }
-# assert_eq!(divide(1.0, 0.0), None);
-# assert_eq!(divide(6.0, 2.0), Some(3.0));
+# assert_eq!((delivery(10), delivery(2)), (0, 140));
 ```
 
 ### Multiple Return Values
-```python
-# Python — return a tuple
-def min_max(numbers: list[int]) -> tuple[int, int]:
-    return min(numbers), max(numbers)
 
-lo, hi = min_max([3, 1, 4, 1, 5])
+Returning two values works as in Python, with a tuple:
+
+```python
+# Python — whole euros, and the cents that are left
+def split_cents(cents: int) -> tuple[int, int]:
+    return cents // 100, cents % 100
+
+euros, rest = split_cents(450)   # 4, 50
 ```
 
 ```rust
-// Rust — return a tuple (same concept!)
-fn min_max(numbers: &[i32]) -> (i32, i32) {
-    // min() gives a reference to the number; `*` gets the number itself (Ch. 6)
-    let min = *numbers.iter().min().unwrap();  // unwrap() crashes if the list is empty,
-    let max = *numbers.iter().max().unwrap();  // just as Python's min([]) raises (Ch. 10)
-    (min, max)
+// Rust — the same
+fn split_cents(cents: u32) -> (u32, u32) {
+    (cents / 100, cents % 100)
 }
 
-let (lo, hi) = min_max(&[3, 1, 4, 1, 5]);
-# assert_eq!((lo, hi), (1, 5));
+let (euros, rest) = split_cents(450);   // 4, 50
+# assert_eq!((euros, rest), (4, 50));
 ```
 
 > 📌 **See also**: [Ch. 7 — Structs and Methods](ch07-structs-and-methods.md) covers methods, and what Python's `self` turns into.
@@ -367,17 +370,19 @@ let (lo, hi) = min_max(&[3, 1, 4, 1, 5]);
 
 ## Practice
 
-Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
+**The nightly job.** The job can read a line and do sums with it. Now it has to decide: who gets a discount, what to do when the bank says no, when to stop. At the end of this chapter you put it all together and close a whole day.
+
+8 quick exercises, one to three minutes each. Start with the first: each one is a piece of [the same system](ch00-introduction.md#the-system-you-work-on).
 
 | Exercise | What you practise | Kind |
 |----------|-------------------|-------|
 | `ch05 1` | Nothing came back | fix |
-| `ch05 2` | Truthy? | predict |
-| `ch05 3` | Ticket price | write |
-| `ch05 4` | Where does it stop? | predict |
-| `ch05 5` | Add the even ones | write |
-| `ch05 6` | Keep halving | write |
-| `ch05 7` | Shipping zones | write |
-| `ch05 8` | Saving up (about 10 minutes) | write |
+| `ch05 2` | Any failures? | predict |
+| `ch05 3` | Who gets a discount? | write |
+| `ch05 4` | The fourth till | predict |
+| `ch05 5` | Every tenth coffee | write |
+| `ch05 6` | Fifty at a time | write |
+| `ch05 7` | The bank says no | write |
+| `ch05 8` | Close the day (about 10 minutes) | write |
 
 > **End of Part I.** Did you skip an exercise of Ch. 2–5? This is a good moment to go back to it.

@@ -1,0 +1,12 @@
+/* Says above each example which language it is, and what to do with it. Explained in the introduction. */
+pre:has(> code.language-python)::before,
+pre:has(> code.language-rust)::before {
+    display: block;
+    padding: .3em 1em;
+    font: 600 1.3rem/1.5 "Open Sans", sans-serif;
+    border-radius: 3px 3px 0 0;
+}
+pre:has(> code.language-python)::before { content: "🐍 Python: you know this, a glance is enough"; background: #ffeeba; color: #4d3b00; }
+pre:has(> code.language-rust)::before { content: "🦀 Rust: read this one"; background: #d4edda; color: #0b3d17; }
+pre:has(> code.language-rust.compile_fail)::before { content: "🦀 Rust: does not compile, on purpose"; background: #f8d7da; color: #58151c; }
+pre:has(> code.language-rust.should_panic)::before { content: "🦀 Rust: stops with an error, on purpose"; background: #f8d7da; color: #58151c; }

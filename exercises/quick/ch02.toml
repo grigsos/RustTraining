@@ -1,7 +1,11 @@
+intro = "Tonight you start the program that closes the day for twelve cafés. Every job like this writes a log, so that is where you begin: a few lines that say what it is doing."
+
 [[exercise]]
-title = "Say hello"
+title = "The job starts"
+step = "report"
+about = "Hello World, Twice"
 kind = "write"
-task = "Make the program print `Hello, Rust!`"
+task = "The first line of the log tells everybody that the job is running. Make the program print `Nightly job started`"
 start = '''
 fn main() {
     
@@ -9,79 +13,86 @@ fn main() {
 '''
 answer = '''
 fn main() {
-    println!("Hello, Rust!");
+    println!("Nightly job started");
 }
 '''
-prints = "Hello, Rust!"
+prints = "Nightly job started"
 hint = "What does the book's first program use to print, and which extra character is in its name?"
 rule = "Printing is done by `println!`. The `!` means it is a macro. Text goes in double quotes."
 errors = [
-  { error = "E0423", needs = '\bprint\s*\(', code = 'fn main() { print("Hello, Rust!"); }', hint = "`print` is Python's name for it. In Rust you want `println`, plus the character that marks a macro." },
+  { error = "", needs = "println!\\(\\s*'", code = "fn main() { println!('Nightly job started'); }", hint = "Python accepts single quotes around a text. Rust wants double quotes." },
+  { error = "E0423", needs = '\bprint\s*\(', code = 'fn main() { print("Nightly job started"); }', hint = "`print` is Python's name for it. In Rust you want `println`, plus the character that marks a macro." },
 ]
 
 [[exercise]]
-title = "A missing character"
+title = "Two log lines"
+step = "report"
+about = "Key Differences for Python Developers"
 kind = "fix"
-task = "This does not compile. Add one character."
+task = "The log got a second line, and now the job does not compile. Add one character."
 start = '''
 fn main() {
-    println!("Ready")
-    println!("Go");
+    println!("Reading orders")
+    println!("Done");
 }
 '''
 answer = '''
 fn main() {
-    println!("Ready");
-    println!("Go");
+    println!("Reading orders");
+    println!("Done");
 }
 '''
-prints = """Ready
-Go"""
+prints = """Reading orders
+Done"""
 hint = "In Python a new line ends a statement. What ends it in Rust?"
 rule = "Line breaks mean nothing to Rust. A `;` ends a statement."
 
 [[exercise]]
-title = "Let it change"
+title = "Count an order"
+step = "read"
+about = "Your First Compiler Error"
 kind = "fix"
-task = "Make this print `lives: 2`. Add one word."
+task = "The job counts the orders it has read. Make this print `orders: 1`. Add one word."
 start = '''
 fn main() {
-    let lives = 3;
-    lives -= 1;
-    println!("lives: {lives}");
+    let orders = 0;
+    orders += 1;
+    println!("orders: {orders}");
 }
 '''
 answer = '''
 fn main() {
-    let mut lives = 3;
-    lives -= 1;
-    println!("lives: {lives}");
+    let mut orders = 0;
+    orders += 1;
+    println!("orders: {orders}");
 }
 '''
-prints = "lives: 2"
-keep = ["lives -= 1;"]
+prints = "orders: 1"
+keep = ["orders += 1;"]
 hint = "In Python every variable can change. What does Rust want you to say first?"
 rule = "A variable is fixed unless you mark it as mutable, where you create it."
 
 [[exercise]]
 title = "When do you find out?"
+step = "report"
+about = "Your First Compiler Error"
 kind = "predict"
-task = "The mistake is on the third line of `main`. What do you see when you run this?"
+task = "A mistake in a nightly job can wait for hours before it shows. This one is on the third line of `main`. What do you see when you run it?"
 code = '''
 fn main() {
-    println!("start");
-    let level = 1;
-    level = 2;
-    println!("level {level}");
+    println!("Nightly job started");
+    let failed = 0;
+    failed = 2;
+    println!("failed: {failed}");
 }
 '''
-options = ["`start`, then an error", "only an error", "`start` and `level 2`"]
+options = ["`Nightly job started`, then an error", "only an error", "`Nightly job started` and `failed: 2`"]
 correct = 1
 outcome = "error"
 whys = [
   "That is how Python works: it runs until it reaches the mistake. Rust checks the whole program first, so nothing runs.",
-  "Right. The compiler checks everything before anything runs, so not even `start` is printed.",
-  "`level` is not `mut`, so it cannot get a new value, and the program does not compile.",
+  "Right. The compiler checks everything before anything runs. You find out now, and not at three in the morning.",
+  "`failed` is not `mut`, so it cannot get a new value, and the program does not compile.",
 ]
 hint = "Does Rust start running before it has checked the whole file?"
 rule = "First the compiler checks the whole program. Only if it finds no errors is there something to run."

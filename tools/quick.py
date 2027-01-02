@@ -19,6 +19,8 @@ from typing import Any
 import mistakes
 
 FOLDER = Path(__file__).resolve().parent.parent / "exercises" / "quick"
+BOOK = FOLDER.parent.parent / "python-book" / "src"
+STEPS = ("till", "read", "check", "total", "report")
 SECONDS = 5
 ENV = os.environ | {"PATH": f"{Path.home() / '.cargo' / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"}
 Exercise = dict[str, Any]
@@ -49,6 +51,21 @@ impl Random {
     fn bool(&mut self) -> bool { self.next() % 2 == 0 }
     fn list(&mut self, longest: i64, low: i64, high: i64) -> Vec<i32> {
         let n = self.int(0, longest); (0..n).map(|_| self.i32(low, high)).collect()
+    }
+    fn amounts(&mut self, longest: i64, low: i64, high: i64) -> Vec<u32> {
+        self.list(longest, low, high).into_iter().map(|n| n as u32).collect()
+    }
+    fn pick(&mut self, from: &[&str]) -> String { from[(self.next() % from.len() as u64) as usize].to_string() }
+    fn messy(&mut self) -> String {  // a status as a till writes it
+        let word = self.pick(&["paid", "failed", "open", "PAID", "Failed", "Paid", "FAILED", "OPEN"]);
+        let (before, after) = (self.pick(&["", "", " ", "  "]), self.pick(&["", "", " ", "\t"]));
+        format!("{before}{word}{after}")
+    }
+    fn day(&mut self) -> String {  // one order per line
+        let n = self.int(0, 5);
+        (0..n).map(|_| { let id = self.int(1, 99); let mut s = self.messy(); if self.int(0, 9) == 5 { s = "unpaid".into(); }
+            let (before, note) = (self.pick(&["", "", " "]), self.pick(&["", "no sugar", "card failed"]));
+            format!("{before}{id};{note};{}", s.trim_start()) }).collect::<Vec<_>>().join("\n")
     }
     fn word(&mut self) -> String {
         let n = self.int(0, 9); (0..n).map(|_| char::from(b'a' + self.int(0, 25) as u8)).collect()
@@ -110,10 +127,28 @@ def load(chapter: str) -> list[Exercise]:
     with (FOLDER / f"{chapter}.toml").open("rb") as file:
         exercises: list[Exercise] = tomllib.load(file)["exercise"]
     for e in exercises:
+        e["id"] = re.sub(r"[^a-z0-9]+", "-", e["title"].lower()).strip("-")
         for field in ("start", "answer", "code"):
             if field in e:
                 e[field] = e[field].lstrip("\n")
     return exercises
+
+
+def intro(chapter: str) -> str:
+    """What happens in the café's system in this chapter."""
+    with (FOLDER / f"{chapter}.toml").open("rb") as file:
+        return str(tomllib.load(file)["intro"])
+
+
+def section(chapter: str, e: Exercise) -> tuple[str, str]:
+    """The part of the book an exercise is about: its title and its address."""
+    chapter = e.get("about_chapter", chapter)
+    file = next(BOOK.glob(f"{chapter}-*.md"))
+    text = re.sub(r"^```.*?^```", "", file.read_text(), flags=re.MULTILINE | re.DOTALL)
+    if not re.search(rf"^#+ {re.escape(e['about'])}$", text, re.MULTILINE):
+        raise ValueError(f"{file.name} has no section \"{e['about']}\"")
+    anchor = re.sub(r"[^\w\- ]", "", e["about"].lower()).replace(" ", "-")
+    return e["about"].replace("`", ""), f"/{file.stem}.html#{anchor}"
 
 
 def chapters() -> list[str]:
@@ -256,8 +291,10 @@ def check_function(e: Exercise, code: str, folder: str) -> dict[str, Any]:
     title = f"For {call(values)} " + (f"your code stops: {got}." if stopped == "true" else f"you get {got}, and it should be {want}.")
     result = {"state": "wrong", "title": title, "proof": f"{passed} of {tried} inputs were right."}
     known = mistakes.find(mistakes.PANICS, got) if stopped == "true" else None
-    if "fits" in facts:
-        result["hint"] = wrong[int(facts["fits"][0][0])]["hint"]
+    fits = [wrong[int(f[0])] for f in facts.get("fits", [])]
+    fits = [w for w in fits if re.search(w.get("needs", ""), without_comments(code))]
+    if fits:
+        result["hint"] = fits[0]["hint"]
     elif known:
         result["hint"] = known[0]
     return result
@@ -272,6 +309,11 @@ def problems(chapter: str, number: int, e: Exercise) -> list[str]:
             found.append(f"{chapter} {number} ({e['title']}): {what} {saw}")
 
     expect("more than 50 words", len(e["task"].split()) <= (60 if "10 minutes" in e["title"] else 50))
+    expect("unknown step", e["step"] in STEPS)
+    try:
+        section(chapter, e)
+    except ValueError as error:
+        expect("", False, error)
     expect("no hint or rule", bool(e["hint"] and e["rule"]))
     if e["kind"] == "predict":
         r = predict(e, e["correct"])

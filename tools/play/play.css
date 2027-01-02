@@ -39,3 +39,9 @@ code[contenteditable]:not([contenteditable="false"]) { outline: 1px dashed var(-
 .play-solution { margin-bottom: 1.5em; }
 .play-when { font-size: .9em; opacity: .85; margin-top: -.4em; }
 .play-next { display: inline-block; margin: 0 0 .6em; font-weight: bold; }
+
+/* What you read, and want to read again */
+.play-mark { margin-left: .6em; font-size: .5em; vertical-align: middle; opacity: .35; }
+.play-mark:hover, .play-mark:focus-visible { opacity: 1; }
+.play-mark[aria-pressed="true"] { opacity: 1; background: #e3b341; }
+.play-read { margin: 2em 0; }

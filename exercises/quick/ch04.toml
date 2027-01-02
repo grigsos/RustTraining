@@ -1,35 +1,184 @@
+intro = "Tills do not send numbers. They send lines of text, such as `1042;no sugar;paid`: the order, a note, and whether the payment worked. Before you can count what was paid and what failed, somebody has to read that text. That is the only reason to care about strings here."
+
 [[exercise]]
-title = "Who owns the text?"
+title = "Who owns the status?"
+step = "report"
+about = "When to Use Which?"
 kind = "fix"
-task = "`greet` only reads the name. Change one type in its first line, so that both calls work."
+task = "`log_line` only reads the status. Change one type in its first line, so that both calls work."
 start = '''
-fn greet(name: String) -> String {
-    format!("Hello, {name}!")
+fn log_line(status: String) -> String {
+    format!("order is {status}")
 }
 
 fn main() {
-    let owned = String::from("Grace");
-    println!("{}", greet("Ada"));
-    println!("{}", greet(&owned));
+    let from_till = String::from("paid");
+    println!("{}", log_line("failed"));
+    println!("{}", log_line(&from_till));
 }
 '''
 answer = '''
-fn greet(name: &str) -> String {
-    format!("Hello, {name}!")
+fn log_line(status: &str) -> String {
+    format!("order is {status}")
 }
 
 fn main() {
-    let owned = String::from("Grace");
-    println!("{}", greet("Ada"));
-    println!("{}", greet(&owned));
+    let from_till = String::from("paid");
+    println!("{}", log_line("failed"));
+    println!("{}", log_line(&from_till));
 }
 '''
-prints = """Hello, Ada!
-Hello, Grace!"""
-keep = ['greet("Ada")', "greet(&owned)"]
-hint = "Does `greet` need to own the text, or only to look at it?"
+prints = """order is failed
+order is paid"""
+keep = ['log_line("failed")', "log_line(&from_till)"]
+hint = "Does `log_line` need to own the text, or only to look at it?"
 rule = "A `String` owns its text. A `&str` only looks at text that something else owns, so it fits both a literal and a lent `String`."
 errors = [
-  { error = "E0308", needs = '->\s*&', code = 'fn greet(name: &str) -> &str { format!("Hello, {name}!") } fn main() { let owned = String::from("Grace"); println!("{}", greet("Ada")); println!("{}", greet(&owned)); }', hint = "`format!` builds a new `String`, so the result type was right. Only the type of `name` has to change." },
-  { error = "E0308", code = 'fn greet(name: &String) -> String { format!("Hello, {name}!") } fn main() { let owned = String::from("Grace"); println!("{}", greet("Ada")); println!("{}", greet(&owned)); }', needs = 'name:\s*&String', hint = "Almost: `&String` can look at a `String`, but not at a literal like `\"Ada\"`. There is a type for \"any text, just looking\"." },
+  { error = "E0308", needs = '->\s*&', code = 'fn log_line(status: &str) -> &str { format!("order is {status}") } fn main() { let from_till = String::from("paid"); println!("{}", log_line("failed")); println!("{}", log_line(&from_till)); }', hint = "`format!` builds a new `String`, so the result type was right. Only the type of `status` has to change." },
+  { error = "E0308", needs = 'status:\s*&String', code = 'fn log_line(status: &String) -> String { format!("order is {status}") } fn main() { let from_till = String::from("paid"); println!("{}", log_line("failed")); println!("{}", log_line(&from_till)); }', hint = "Almost: `&String` can look at a `String`, but not at a literal like `\"failed\"`. There is a type for \"any text, just looking\"." },
+]
+
+[[exercise]]
+title = "A line in the report"
+step = "report"
+about = "When to Use Which?"
+kind = "write"
+task = "The owner reads one line per order, such as `order 1042: failed`. Build that text and return it."
+start = '''
+fn report_line(order: u32, status: &str) -> String {
+    
+}
+'''
+answer = '''
+fn report_line(order: u32, status: &str) -> String {
+    format!("order {order}: {status}")
+}
+'''
+input = "(u32, String)"
+names = ["order", "status"]
+call = "report_line(i.0, &i.1)"
+random = '(r.u32(1, 9999), r.pick(&["paid", "failed", "open"]))'
+also = '(1042, String::from("failed"))'
+hint = "`println!` shows text on the screen. Which macro gives the text back to you?"
+rule = "`format!` works like `println!`, but returns a new `String`. It is Rust's f-string."
+errors = [
+  { error = "", needs = '\bf"', code = 'fn report_line(order: u32, status: &str) -> String { f"order {order}: {status}" }', hint = "Rust has no `f` in front of a text. Which macro does the same job?" },
+  { error = "E0308", needs = 'println!', code = 'fn report_line(order: u32, status: &str) -> String { println!("order {order}: {status}") }', hint = "You show the line on the screen, but the function has to give it back." },
+]
+
+[[exercise]]
+title = "Tills are messy"
+step = "read"
+about = "Everyday String Methods"
+kind = "write"
+task = "Every brand of till writes the status in its own way: ` PAID`, `Failed `. Return it without spaces around it and in small letters, so that you can compare it."
+start = '''
+fn clean(status: &str) -> String {
+    
+}
+'''
+answer = '''
+fn clean(status: &str) -> String {
+    status.trim().to_lowercase()
+}
+'''
+input = "(String,)"
+names = ["status"]
+call = "clean(&i.0)"
+random = "(r.messy(),)"
+also = '(String::from(" PAID"),), (String::from("Failed "),), (String::from("paid"),)'
+hint = "Python has `strip()` and `lower()`. What are they called in the table of this chapter?"
+rule = "Methods can be chained, as in Python: the second works on the result of the first."
+wrong = [
+  { code = "fn clean(status: &str) -> String { status.to_lowercase() }", hint = "The letters are small now, but the spaces around the word are still there." },
+  { code = "fn clean(status: &str) -> String { status.trim().to_string() }", hint = "The spaces are gone, but the capitals are still there." },
+  { code = "fn clean(status: &str) -> String { status.trim().to_uppercase() }", hint = "These are capitals. The task asks for small letters." },
+]
+errors = [
+  { error = "E0308", needs = 'trim\(\)\s*\}?\s*$', code = "fn clean(status: &str) -> String { status.trim() }", hint = "`trim` only gives you a view of the old text, a `&str`. The step that is still missing builds a new `String`." },
+]
+
+[[exercise]]
+title = "Did it fail?"
+step = "check"
+about = "Everyday String Methods"
+kind = "write"
+task = "A line is `order;note;status`. Return `true` if the status is `failed`. Careful: the note can contain any text, as in `7;card failed, gave cash;paid`."
+start = '''
+fn is_failed(line: &str) -> bool {
+    
+}
+'''
+answer = '''
+fn is_failed(line: &str) -> bool {
+    line.ends_with(";failed")
+}
+'''
+input = "(String,)"
+names = ["line"]
+call = "is_failed(&i.0)"
+random = '({ let n = r.u32(1, 9999); let note = r.pick(&["", "no sugar", "card failed, gave cash", "failed twice"]); let s = r.pick(&["paid", "failed", "open"]); format!("{n};{note};{s}") },)'
+also = '(String::from("7;card failed, gave cash;paid"),), (String::from("8;;failed"),), (String::from("9;no sugar;paid"),)'
+hint = "Where in the line is the status: at the start, in the middle or at the end?"
+rule = "`contains` looks everywhere. `starts_with` and `ends_with` look in one place, and give you a `bool` directly."
+wrong = [
+  { code = 'fn is_failed(line: &str) -> bool { line.contains("failed") }', hint = "You also find the word in a note. Only the end of the line counts." },
+  { code = 'fn is_failed(line: &str) -> bool { line.contains(";failed") }', hint = "A note can start with that word too. Only the end of the line counts." },
+  { code = 'fn is_failed(line: &str) -> bool { line.ends_with("paid") }', hint = "This is true when the order was paid. You want the others." },
+  { code = 'fn is_failed(line: &str) -> bool { !line.ends_with("paid") }', hint = "An order that is not paid can also still be `open`." },
+]
+
+[[exercise]]
+title = "A column for the barista"
+step = "report"
+about = "Length: Bytes, Not Characters"
+kind = "predict"
+task = "The report has a column for who made the coffee. To find its width, the job asks for the length of the name. What does this print?"
+code = '''
+fn main() {
+    let barista = "Zoë";
+    println!("{}", barista.len());
+}
+'''
+options = ["3", "4", "It does not compile"]
+correct = 1
+outcome = "prints"
+whys = [
+  "Python says 3, because it counts characters. Rust's `len()` counts bytes.",
+  "Right. `len()` counts bytes, and `ë` takes two. `barista.chars().count()` gives 3.",
+  "It compiles without a warning, and that makes this bug so easy to miss.",
+]
+hint = "Does `len()` count characters or bytes? And is `ë` a plain English letter?"
+rule = "`len()` is the number of bytes. `chars().count()` is the number of characters."
+
+[[exercise]]
+title = "Cents to euros"
+step = "report"
+about = "Format Specifiers"
+kind = "write"
+task = "The owner does not want to read `450`. Turn cents into text with two decimals: 450 becomes `4.50`."
+start = '''
+fn euros(cents: u32) -> String {
+    
+}
+'''
+answer = '''
+fn euros(cents: u32) -> String {
+    let amount = f64::from(cents) / 100.0;
+    format!("{amount:.2}")
+}
+'''
+input = "(u32,)"
+names = ["cents"]
+call = "euros(i.0)"
+random = "(r.u32(0, 20000),)"
+also = "(450,), (405,), (5,), (0,), (1234,)"
+hint = "First you need a number with decimals. How did Ch. 3 turn a `u32` into an `f64`?"
+rule = "`{amount:.2}` shows exactly two decimals, just like in an f-string, but without the `f`."
+wrong = [
+  { code = 'fn euros(cents: u32) -> String { format!("{}.{}", cents / 100, cents % 100) }', hint = "405 cents is 4 euro and 5 cents, and you write that as `4.5`. The cents always need two digits." },
+  { code = 'fn euros(cents: u32) -> String { format!("{}", f64::from(cents) / 100.0) }', hint = "The amount is right, but it does not always show two decimals." },
+  { code = 'fn euros(cents: u32) -> String { format!("{:.2}", cents / 100) }', hint = "`cents / 100` divides whole numbers, so the cents are gone, and `.2` does nothing for a whole number. Convert first." },
+  { code = 'fn euros(cents: u32) -> String { format!("{:.2}", (cents / 100) as f64) }', hint = "You divide whole numbers, so the cents are gone before you convert." },
+  { code = 'fn euros(cents: u32) -> String { format!("{:.2}", f64::from(cents)) }', hint = "Two decimals, but this is still the number of cents." },
 ]

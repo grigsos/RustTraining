@@ -1,264 +1,293 @@
+intro = "The job can read a line and do sums with it. Now it has to decide: who gets a discount, what to do when the bank says no, when to stop. At the end of this chapter you put it all together and close a whole day."
+
 [[exercise]]
 title = "Nothing came back"
+step = "total"
+about = "Blocks Give a Value"
 kind = "fix"
-task = "This does not compile. Remove one character."
+task = "The price of an order does not arrive in the report. In fact, this does not even compile. Remove one character."
 start = '''
-fn double(n: i32) -> i32 {
-    n * 2;
+fn order_total(price: u32, cups: u32) -> u32 {
+    price * cups;
 }
 '''
 answer = '''
-fn double(n: i32) -> i32 {
-    n * 2
+fn order_total(price: u32, cups: u32) -> u32 {
+    price * cups
 }
 '''
-input = "(i32,)"
-names = ["n"]
-call = "double(i.0)"
-random = "(r.i32(-1000, 1000),)"
+input = "(u32, u32)"
+names = ["price", "cups"]
+call = "order_total(i.0, i.1)"
+random = "(r.u32(0, 900), r.u32(0, 20))"
 hint = "What does a `;` at the end of the last line do to its value?"
 rule = "The last line without a `;` is the result. With a `;` the value is thrown away."
 notes = [
-  { has = 'return', code = "fn double(n: i32) -> i32 { return n * 2; }", say = "This works too. In Rust you normally keep `return` for leaving early, and let the last line be the result." },
+  { has = 'return', code = "fn order_total(price: u32, cups: u32) -> u32 { return price * cups; }", say = "This works too. In Rust you normally keep `return` for leaving early, and let the last line be the result." },
 ]
 
 [[exercise]]
-title = "Truthy?"
+title = "Any failures?"
+step = "check"
+about = "Important Differences"
 kind = "predict"
-task = "What happens?"
+task = "If orders failed, the job should warn somebody. What happens?"
 code = '''
 fn main() {
-    let items = 3;
-    if items {
-        println!("we have items");
+    let failed = 3;
+    if failed {
+        println!("please call the bank");
     }
 }
 '''
-options = ["It prints `we have items`", "It prints nothing", "It does not compile"]
+options = ["It prints `please call the bank`", "It prints nothing", "It does not compile"]
 correct = 2
 outcome = "error"
 whys = [
   "In Python 3 counts as true. Rust has no such rule.",
   "Nothing runs at all, because the program does not compile.",
-  "Right. A condition must be a `bool`. Write what you mean: `items > 0`.",
+  "Right. A condition must be a `bool`. Write what you mean: `failed > 0`.",
 ]
 hint = "Which type must a condition have?"
 rule = "Only a `bool` works in an `if`. Nothing is \"truthy\" in Rust."
 
 [[exercise]]
-title = "Ticket price"
+title = "Who gets a discount?"
+step = "total"
+about = "`if` Gives a Value"
 kind = "write"
-task = "Under 6 is free. Students, and people of 65 or over, pay 7. Everybody else pays 10. Let the `if` itself be the result. Python's `or` is written `||`."
+task = "Return the discount in percent. 10 cups or more: 20. Members, or 5 cups or more: 10. Everybody else: 0. Let the `if` itself be the result."
 start = '''
-fn ticket_price(age: u32, student: bool) -> u32 {
+fn discount(cups: u32, member: bool) -> u32 {
     
 }
 '''
 answer = '''
-fn ticket_price(age: u32, student: bool) -> u32 {
-    if age < 6 {
-        0
-    } else if student || age >= 65 {
-        7
-    } else {
+fn discount(cups: u32, member: bool) -> u32 {
+    if cups >= 10 {
+        20
+    } else if member || cups >= 5 {
         10
+    } else {
+        0
     }
 }
 '''
 input = "(u32, bool)"
-names = ["age", "student"]
-call = "ticket_price(i.0, i.1)"
-random = "(r.u32(0, 100), r.bool())"
-also = "(5, false), (6, false), (5, true), (64, false), (65, false), (30, true)"
-hint = "Which of the three groups should you check first, if a 4-year-old can also be a student?"
+names = ["cups", "member"]
+call = "discount(i.0, i.1)"
+random = "(r.u32(0, 15), r.bool())"
+also = "(10, false), (9, false), (10, true), (5, false), (4, false), (1, true)"
+hint = "A member with 12 cups fits two rules. Which one should you check first?"
 rule = "`if` gives a value: each branch ends with a line without `;`. Python's `elif` is `else if`."
 wrong = [
-  { code = "fn ticket_price(age: u32, student: bool) -> u32 { if age <= 6 { 0 } else if student || age >= 65 { 7 } else { 10 } }", hint = "\"Under 6\" does not include 6 itself." },
-  { code = "fn ticket_price(age: u32, student: bool) -> u32 { if age < 6 { 0 } else if student || age > 65 { 7 } else { 10 } }", hint = "\"65 or over\" includes 65 itself." },
-  { code = "fn ticket_price(age: u32, student: bool) -> u32 { if student || age >= 65 { 7 } else if age < 6 { 0 } else { 10 } }", hint = "A 4-year-old student pays 7 in your version. Which check has to come first?" },
-  { code = "fn ticket_price(age: u32, student: bool) -> u32 { if age < 6 { 0 } else if student && age >= 65 { 7 } else { 10 } }", hint = "You ask for students who are also 65. It is enough if one of the two is true." },
-  { code = "fn ticket_price(age: u32, student: bool) -> u32 { if age < 6 { 0 } else if student { 7 } else { 10 } }", hint = "Students are fine now. Who else pays 7?" },
+  { code = "fn discount(cups: u32, member: bool) -> u32 { if cups > 10 { 20 } else if member || cups >= 5 { 10 } else { 0 } }", hint = "\"10 cups or more\" includes 10 itself." },
+  { code = "fn discount(cups: u32, member: bool) -> u32 { if cups >= 10 { 20 } else if member || cups > 5 { 10 } else { 0 } }", hint = "\"5 cups or more\" includes 5 itself." },
+  { code = "fn discount(cups: u32, member: bool) -> u32 { if member || cups >= 5 { 10 } else if cups >= 10 { 20 } else { 0 } }", hint = "Nobody gets 20 in your version, because the first rule already catches them. Which check has to come first?" },
+  { code = "fn discount(cups: u32, member: bool) -> u32 { if cups >= 10 { 20 } else if member && cups >= 5 { 10 } else { 0 } }", hint = "You ask for members who also buy 5 cups. It is enough if one of the two is true." },
+  { code = "fn discount(cups: u32, member: bool) -> u32 { if cups >= 10 { 20 } else if member { 10 } else { 0 } }", hint = "Members are fine now. Who else gets 10 percent?" },
 ]
 errors = [
-  { error = "", needs = '\belif\b', code = "fn ticket_price(age: u32, student: bool) -> u32 { if age < 6 { 0 } elif student || age >= 65 { 7 } else { 10 } }", hint = "`elif` is Python. Rust uses two words for it." },
+  { error = "", needs = '\belif\b', code = "fn discount(cups: u32, member: bool) -> u32 { if cups >= 10 { 20 } elif member || cups >= 5 { 10 } else { 0 } }", hint = "`elif` is Python. Rust uses two words for it." },
 ]
 notes = [
-  { has = 'return', code = "fn ticket_price(age: u32, student: bool) -> u32 { if age < 6 { return 0; } if student || age >= 65 { return 7; } 10 }", say = "This works. Now try it without `return`: the whole `if ... else` can be the last line, and its value is the result." },
+  { has = 'return', code = "fn discount(cups: u32, member: bool) -> u32 { if cups >= 10 { return 20; } if member || cups >= 5 { return 10; } 0 }", say = "This works. Now try it without `return`: the whole `if ... else` can be the last line, and its value is the result." },
 ]
 
 [[exercise]]
-title = "Where does it stop?"
+title = "The fourth till"
+step = "read"
+about = "Range Syntax"
 kind = "predict"
-task = "What does this print?"
+task = "A café has tills 1, 2, 3 and 4. Which ones does the job read?"
 code = '''
 fn main() {
-    let mut total = 0;
-    for i in 1..4 {
-        total += i;
+    for till in 1..4 {
+        println!("reading till {till}");
     }
-    println!("{total}");
 }
 '''
-options = ["10", "6", "4"]
+options = ["1, 2, 3 and 4", "1, 2 and 3", "0, 1, 2 and 3"]
 correct = 1
 outcome = "prints"
 whys = [
-  "That would be 1 + 2 + 3 + 4. But `1..4` stops before 4, like `range(1, 4)`.",
-  "Right, 1 + 2 + 3. To include the 4, write `1..=4`.",
-  "`total` adds up all the numbers, not only the last one.",
+  "`1..4` stops before 4, like `range(1, 4)`.",
+  "Right, and nobody notices that till 4 is missing until the money does not add up. `1..=4` includes it.",
+  "The range starts at the number you write, so at 1.",
 ]
 hint = "`1..4` works like Python's `range(1, 4)`. Is 4 in it?"
 rule = "`a..b` leaves out the end. `a..=b` includes it."
 
 [[exercise]]
-title = "Add the even ones"
+title = "Every tenth coffee"
+step = "total"
+about = "Adding Up in a Loop"
 kind = "write"
-task = "Add up all even numbers from 1 up to and including `limit`. For 6 that is 2 + 4 + 6 = 12."
+task = "Orders are numbered from 1 up to and including `orders`. Each costs `price` cents, but every 10th one is free. Add up what the café earned, with a loop."
 start = '''
-fn sum_even(limit: u32) -> u32 {
+fn earned(orders: u32, price: u32) -> u32 {
     
 }
 '''
 answer = '''
-fn sum_even(limit: u32) -> u32 {
+fn earned(orders: u32, price: u32) -> u32 {
     let mut total = 0;
-    for n in 1..=limit {
-        if n % 2 == 0 {
-            total += n;
+    for order in 1..=orders {
+        if order % 10 != 0 {
+            total += price;
         }
     }
     total
 }
 '''
-input = "(u32,)"
-names = ["limit"]
-call = "sum_even(i.0)"
-random = "(r.u32(0, 300),)"
-also = "(0,), (1,), (2,), (6,), (7,)"
+input = "(u32, u32)"
+names = ["orders", "price"]
+call = "earned(i.0, i.1)"
+random = "(r.u32(0, 60), r.u32(0, 500))"
+also = "(0, 300), (1, 300), (9, 300), (10, 300), (11, 300), (20, 300)"
 hint = "You need a number that grows while you loop. What must you write in front of its name?"
 rule = "Start with `let mut total = 0;`, loop over a range, and end with `total` on its own line."
 wrong = [
-  { code = "fn sum_even(limit: u32) -> u32 { let mut total = 0; for n in 1..limit { if n % 2 == 0 { total += n; } } total }", hint = "Your range stops just before `limit`. One extra character includes the end." },
-  { code = "fn sum_even(limit: u32) -> u32 { let mut total = 0; for n in 1..=limit { total += n; } total }", hint = "You add every number. Only the even ones count." },
-  { code = "fn sum_even(limit: u32) -> u32 { let mut total = 0; for n in 1..=limit { if n % 2 == 1 { total += n; } } total }", hint = "You add the odd numbers. What is left over when you divide an even number by 2?" },
-  { code = "fn sum_even(limit: u32) -> u32 { let mut total = 0; for n in 1..=limit { if n % 2 == 0 { total += 1; } } total }", hint = "You count the even numbers. The task is to add them up." },
+  { code = "fn earned(orders: u32, price: u32) -> u32 { let mut total = 0; for order in 1..orders { if order % 10 != 0 { total += price; } } total }", hint = "Your range stops just before the last order. One extra character includes the end." },
+  { code = "fn earned(orders: u32, price: u32) -> u32 { let mut total = 0; for order in 1..=orders { total += price; } total }", hint = "Everybody pays in your version. The 10th, 20th and 30th order are free." },
+  { code = "fn earned(orders: u32, price: u32) -> u32 { let mut total = 0; for order in 1..=orders { if order % 10 == 0 { total += price; } } total }", hint = "It is the other way round now: only every 10th order pays." },
 ]
 errors = [
-  { error = "E0384", code = "fn sum_even(limit: u32) -> u32 { let total = 0; for n in 1..=limit { if n % 2 == 0 { total += n; } } total }", hint = "`total` has to change in every round, and you did not say that it may." },
+  { error = "E0384", code = "fn earned(orders: u32, price: u32) -> u32 { let total = 0; for order in 1..=orders { if order % 10 != 0 { total += price; } } total }", hint = "`total` has to change in every round, and you did not say that it may." },
+]
+notes = [
+  { missing = '\bfor\b|\bwhile\b|\bloop\b', code = "fn earned(orders: u32, price: u32) -> u32 { (orders - orders / 10) * price }", say = "Right, and smarter than a loop. Write the loop once as well: in the next chapters the orders will not all cost the same." },
 ]
 
 [[exercise]]
-title = "Keep halving"
+title = "Fifty at a time"
+step = "check"
+about = "while Loops"
 kind = "write"
-task = "How often can you halve `n` (dropping decimals) until it is 0? For 5 it goes 5, 2, 1, 0, so the answer is 3."
+task = "The bank accepts at most 50 orders in one batch. How many batches does it take to send them all? For 120 orders it is 3. Use a `while`."
 start = '''
-fn halvings(n: u32) -> u32 {
+fn batches(orders: u32) -> u32 {
     
 }
 '''
 answer = '''
-fn halvings(n: u32) -> u32 {
-    let mut n = n;
-    let mut steps = 0;
-    while n > 0 {
-        n /= 2;
-        steps += 1;
+fn batches(orders: u32) -> u32 {
+    let mut left = orders;
+    let mut batches = 0;
+    while left > 0 {
+        left = left.saturating_sub(50);
+        batches += 1;
     }
-    steps
+    batches
 }
 '''
 input = "(u32,)"
-names = ["n"]
-call = "halvings(i.0)"
-random = "(r.u32(0, 100000),)"
-also = "(0,), (1,), (2,), (5,), (1024,)"
-hint = "You do not know beforehand how many rounds you need. Which loop fits that?"
-rule = "`while` runs as long as its condition is true. To change a parameter, first make your own copy: `let mut n = n;`"
+names = ["orders"]
+call = "batches(i.0)"
+random = "(r.u32(0, 1000),)"
+also = "(0,), (1,), (49,), (50,), (51,), (100,), (120,)"
+hint = "Which number gets smaller with every batch, and when are you done?"
+rule = "Keep what is left in a `let mut`, and loop while it is more than 0. The last batch can be smaller than 50, and a `u32` cannot go below 0."
 wrong = [
-  { code = "fn halvings(n: u32) -> u32 { let mut n = n; let mut steps = 0; while n > 1 { n /= 2; steps += 1; } steps }", hint = "You stop at 1, but 1 can be halved once more, to 0." },
+  { code = "fn batches(orders: u32) -> u32 { orders / 50 }", hint = "The last orders are left behind when they do not fill a whole batch." },
+  { code = "fn batches(orders: u32) -> u32 { orders / 50 + 1 }", hint = "With exactly 50 orders you send an empty batch at the end." },
+  { code = "fn batches(orders: u32) -> u32 { let mut left = orders; let mut batches = 0; while left > 0 { left -= 50; batches += 1; } batches }", hint = "When fewer than 50 are left, `left - 50` would be negative. Ch. 3 had a way to stop at 0 (\"Cups left\")." },
+  { code = "fn batches(orders: u32) -> u32 { let mut left = orders; let mut batches = 0; while left > 50 { left -= 50; batches += 1; } batches }", hint = "You stop while there are still up to 50 orders left to send." },
 ]
 errors = [
-  { error = "", needs = '//=', code = "fn halvings(n: u32) -> u32 { let mut n = n; let mut steps = 0; while n > 0 {\n n //= 2;\n steps += 1; } steps }", hint = "In Rust `//` starts a comment. Dividing whole numbers with a single `/` already drops the decimals." },
-  { error = "E0384", code = "fn halvings(n: u32) -> u32 { let mut steps = 0; while n > 0 { n /= 2; steps += 1; } steps }", hint = "A parameter is fixed too, like any variable. Make your own copy that may change." },
+  { error = "E0384", code = "fn batches(orders: u32) -> u32 { let mut batches = 0; while orders > 0 { orders = orders.saturating_sub(50); batches += 1; } batches }", hint = "A parameter is fixed too, like any variable. Make your own copy that may change." },
+]
+notes = [
+  { missing = '\bwhile\b|\bloop\b', code = "fn batches(orders: u32) -> u32 { orders.div_ceil(50) }", say = "Right, and this is how you would do it at work. Write the `while` once as well: that is what this one is about." },
 ]
 
 [[exercise]]
-title = "Shipping zones"
+title = "The bank says no"
+step = "check"
+about = "`match` Gives a Value Too"
 kind = "write"
-task = "Return the price with a `match`: zone 1 costs 3, zones 2 and 3 cost 5, zones 4 to 9 cost 8. Anything else gives 0. `2 | 3` means \"2 or 3\", and `4..=9` works as a pattern."
+task = "The bank answers with a code, and the code says how often to try again: 5 times for code 1, 3 times for codes 2 and 3, once for codes 4 to 9, and 0 times for anything else. Use a `match`."
 start = '''
-fn shipping(zone: u32) -> u32 {
-    match zone {
+fn retries(code: u32) -> u32 {
+    match code {
         
     }
 }
 '''
 answer = '''
-fn shipping(zone: u32) -> u32 {
-    match zone {
-        1 => 3,
-        2 | 3 => 5,
-        4..=9 => 8,
+fn retries(code: u32) -> u32 {
+    match code {
+        1 => 5,
+        2 | 3 => 3,
+        4..=9 => 1,
         _ => 0,
     }
 }
 '''
 input = "(u32,)"
-names = ["zone"]
-call = "shipping(i.0)"
+names = ["code"]
+call = "retries(i.0)"
 random = "(r.u32(0, 15),)"
 also = "(0,), (1,), (2,), (3,), (4,), (9,), (10,)"
 hint = "Each line is `pattern => value,`. Which pattern catches everything that is left?"
 rule = "`match` must cover every possible value. `_` catches the rest and comes last."
 wrong = [
-  { code = "fn shipping(zone: u32) -> u32 { match zone { 1 => 3, 2 | 3 => 5, 4..9 => 8, _ => 0 } }", hint = "`4..9` leaves out 9." },
-  { code = "fn shipping(zone: u32) -> u32 { match zone { 1 => 3, 2 | 3 => 5, _ => 8 } }", hint = "Your `_` also catches zone 0 and zone 10, and those do not exist." },
+  { code = "fn retries(code: u32) -> u32 { match code { 1 => 5, 2 | 3 => 3, 4..9 => 1, _ => 0 } }", hint = "`4..9` leaves out 9." },
+  { code = "fn retries(code: u32) -> u32 { match code { 1 => 5, 2 | 3 => 3, _ => 1 } }", hint = "Your `_` also catches code 0 and code 10. Those should not be tried again." },
 ]
 errors = [
-  { error = "", needs = '\d\s*\|\|', code = "fn shipping(zone: u32) -> u32 { match zone { 1 => 3, 2 || 3 => 5, 4..=9 => 8, _ => 0 } }", hint = "`||` is for conditions. Between patterns you need only half of it." },
-  { error = "", needs = '=>\s*\d+\s*;', code = "fn shipping(zone: u32) -> u32 { match zone { 1 => 3; 2 | 3 => 5; 4..=9 => 8; _ => 0 } }", hint = "The lines inside a `match` are separated by commas." },
-  { error = "E0004", code = "fn shipping(zone: u32) -> u32 { match zone { 1 => 3, 2 | 3 => 5, 4..=9 => 8 } }", hint = "What should happen for zone 0, or zone 10? Rust wants an answer for every number." },
+  { error = "", needs = '\d\s*\|\|', code = "fn retries(code: u32) -> u32 { match code { 1 => 5, 2 || 3 => 3, 4..=9 => 1, _ => 0 } }", hint = "`||` is for conditions. Between patterns you need only half of it." },
+  { error = "", needs = '=>\s*\d+\s*;', code = "fn retries(code: u32) -> u32 { match code { 1 => 5; 2 | 3 => 3; 4..=9 => 1; _ => 0 } }", hint = "The lines inside a `match` are separated by commas." },
+  { error = "E0004", code = "fn retries(code: u32) -> u32 { match code { 1 => 5, 2 | 3 => 3, 4..=9 => 1 } }", hint = "What should happen for code 0, or code 10? Rust wants an answer for every number." },
 ]
 notes = [
-  { missing = '\bmatch\b', code = "fn shipping(zone: u32) -> u32 { if zone == 1 { 3 } else if zone == 2 || zone == 3 { 5 } else if zone >= 4 && zone <= 9 { 8 } else { 0 } }", say = "This works. Now try it with `match`: you will use it all the time in Rust." },
+  { missing = '\bmatch\b', code = "fn retries(code: u32) -> u32 { if code == 1 { 5 } else if code == 2 || code == 3 { 3 } else if code >= 4 && code <= 9 { 1 } else { 0 } }", say = "This works. Now try it with `match`: you will use it all the time in Rust." },
 ]
 
 [[exercise]]
-title = "Saving up (about 10 minutes)"
+title = "Close the day (about 10 minutes)"
+step = "total"
+about = "Everyday String Methods"
+about_chapter = "ch04"
 kind = "write"
-task = "The end of Part I, with everything together. Each month you save `monthly` euros. In every 12th month you get 50 extra. Return how many months it takes to have at least `goal`, and how much you have then. A goal of 0 takes 0 months."
+task = "`orders` is a whole day, one order per line, such as `1042;no sugar;paid`. Some tills write capitals, or add a space at the start or end of the line. Count the orders that are `paid` and the ones that `failed`, and skip all others. `orders.lines()` gives you the lines."
 start = '''
-fn save_up(goal: u32, monthly: u32) -> (u32, u32) {
-    let mut months = 0;
-    let mut saved = 0;
+fn close_day(orders: &str) -> (u32, u32) {
+    let mut paid = 0;
+    let mut failed = 0;
     
-    (months, saved)
+    (paid, failed)
 }
 '''
 answer = '''
-fn save_up(goal: u32, monthly: u32) -> (u32, u32) {
-    let mut months = 0;
-    let mut saved = 0;
-    while saved < goal {
-        months += 1;
-        saved += monthly;
-        if months % 12 == 0 {
-            saved += 50;
+fn close_day(orders: &str) -> (u32, u32) {
+    let mut paid = 0;
+    let mut failed = 0;
+    for line in orders.lines() {
+        let line = line.trim().to_lowercase();
+        if line.ends_with(";paid") {
+            paid += 1;
+        } else if line.ends_with(";failed") {
+            failed += 1;
         }
     }
-    (months, saved)
+    (paid, failed)
 }
 '''
-input = "(u32, u32)"
-names = ["goal", "monthly"]
-call = "save_up(i.0, i.1)"
-random = "(r.u32(0, 3000), r.u32(1, 100))"
-also = "(0, 10), (100, 10), (120, 10), (121, 10), (170, 10), (171, 10)"
-hint = "Do one month on paper: what changes, in which order, and when do you stop?"
-rule = "Three parts: a loop that runs while you have too little, the monthly money, and an `if` for every 12th month."
+input = "(String,)"
+names = ["orders"]
+call = "close_day(&i.0)"
+random = "(r.day(),)"
+also = '(String::new(),), (String::from("1;;paid"),), (String::from("2;;failed"),), (String::from("3;;open"),), (String::from("4;;unpaid"),), (String::from("5;;PAID"),), (String::from("6;;failed "),)'
+hint = "Do one line on paper: clean it, look at its end, count it. Which of these did you already write in Ch. 4?"
+rule = "Three parts: a `for` over `orders.lines()`, a cleaned copy of each line, and an `if` with two branches. A status you do not know needs no branch at all."
 wrong = [
-  { code = "fn save_up(goal: u32, monthly: u32) -> (u32, u32) { let mut months = 0; let mut saved = 0; while saved < goal { months += 1; saved += monthly; } (months, saved) }", hint = "The months are right, but the 50 extra in every 12th month is missing." },
-  { code = "fn save_up(goal: u32, monthly: u32) -> (u32, u32) { let mut months = 0; let mut saved = 0; while saved < goal { saved += monthly; if months % 12 == 0 { saved += 50; } months += 1; } (months, saved) }", hint = "You already get the 50 in the first month. Count the month before you check for the 12th." },
-  { code = "fn save_up(goal: u32, monthly: u32) -> (u32, u32) { let mut months = 0; let mut saved = 0; while saved <= goal { months += 1; saved += monthly; if months % 12 == 0 { saved += 50; } } (months, saved) }", hint = "You go on for a month when you have exactly enough. \"At least\" includes the goal itself." },
-  { code = "fn save_up(goal: u32, monthly: u32) -> (u32, u32) { let mut months = 0; let mut saved = 0; while saved < goal { months += 1; saved += monthly; if months == 12 { saved += 50; } } (months, saved) }", hint = "You get the 50 only once. It comes in months 12, 24, 36 and so on." },
+  { code = 'fn close_day(orders: &str) -> (u32, u32) { let mut paid = 0; let mut failed = 0; for line in orders.lines() { if line.ends_with(";paid") { paid += 1; } else if line.ends_with(";failed") { failed += 1; } } (paid, failed) }', hint = "You compare the line as it came from the till. Capitals and spaces have to go first." },
+  { code = 'fn close_day(orders: &str) -> (u32, u32) { let mut paid = 0; let mut failed = 0; for line in orders.lines() { let line = line.trim(); if line.ends_with(";paid") { paid += 1; } else if line.ends_with(";failed") { failed += 1; } } (paid, failed) }', hint = "Spaces are fine now, but `PAID` and `Failed` are still missed." },
+  { code = 'fn close_day(orders: &str) -> (u32, u32) { let mut paid = 0; let mut failed = 0; for line in orders.lines() { let line = line.to_lowercase(); if line.ends_with(";paid") { paid += 1; } else if line.ends_with(";failed") { failed += 1; } } (paid, failed) }', hint = "Capitals are fine now, but a line with a space behind it is still missed." },
+  { code = 'fn close_day(orders: &str) -> (u32, u32) { let mut paid = 0; let mut failed = 0; for line in orders.lines() { let line = line.trim().to_lowercase(); if line.ends_with("paid") { paid += 1; } else if line.ends_with("failed") { failed += 1; } } (paid, failed) }', hint = "`unpaid` also ends with `paid`. Which character always stands in front of the status?" },
+  { code = 'fn close_day(orders: &str) -> (u32, u32) { let mut paid = 0; let mut failed = 0; for line in orders.lines() { let line = line.trim().to_lowercase(); if line.ends_with(";paid") { paid += 1; } else { failed += 1; } } (paid, failed) }', hint = "Everything that is not paid counts as failed in your version. An `open` order is neither." },
+]
+errors = [
+  { error = "E0277", needs = 'in\s+orders\s*\{', code = 'fn close_day(orders: &str) -> (u32, u32) { let mut paid = 0; let mut failed = 0; for line in orders { if line.ends_with(";paid") { paid += 1; } } (paid, failed) }', hint = "`orders` is one long text, not a list. The task names the method that gives you its lines." },
 ]

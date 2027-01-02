@@ -5,13 +5,15 @@
 >
 > **Difficulty:** 🟡 Intermediate
 
-This is the hardest concept for Python developers. In Python, you never think about
-who "owns" data — the interpreter counts references and cleans up. In Rust, every value has
-exactly one owner, and the compiler tracks this at compile time.
+In Python two names can share one list, and a change through one shows up in the other. Rust does not allow that by
+accident: every value has exactly one owner, and everybody else has to borrow it. This is the idea that feels most
+foreign at first, and the one the rest of Rust builds on. So take your time here.
 
 The examples use `String` and `Vec`, the growable list you have already seen as `vec![1, 2, 3]`.
 
 ### Python Shares, Rust Has One Owner
+
+The same steps in both languages. Look at what happens to `a` after `b = a`:
 
 ```python
 # Python — every name is a reference to an object
@@ -82,8 +84,8 @@ print(my_list)       # [1, 2, 3, 42] — modified by process!
 
 ```rust
 // Rust — passing to a function MOVES ownership
-fn process(mut data: Vec<i32>) -> Vec<i32> {
-    data.push(42);
+fn process(mut data: Vec<i32>) -> Vec<i32> {  // `mut data`: the function may change what it now owns
+    data.push(42);                            // push is Python's append
     data  // Must return it to give ownership back!
 }
 
@@ -98,7 +100,7 @@ and that is what the second half of this chapter is about.
 ### Copy vs Move
 
 Everything moves, unless its type is `Copy`. `Copy` types are small and simple: integers,
-floats, `bool`, `char`, references (`&T`), and tuples or arrays made only of those.
+floats, `bool`, `char`, and tuples or arrays made only of those.
 
 ```rust
 // Copy types are copied, not moved
@@ -120,6 +122,8 @@ println!("{s2}");     // ✅ hello
 The types you write yourself move too, even a tiny one, unless you ask for `Copy` (Ch. 7).
 
 ### Clone — When You Really Want Two
+
+`.clone()` is Rust's `.copy()`: afterwards there are two lists.
 
 ```python
 # Python — ask for a copy
@@ -158,6 +162,8 @@ list, dict, str            Move types (Vec, HashMap, String)
 
 ## Borrowing and Lifetimes
 
+Giving a list away only to have it read is clumsy. With `&` you lend it, and it stays yours.
+
 ### Borrowing = Lending a Book
 ```text
 Think of ownership like a physical book:
@@ -171,66 +177,69 @@ Rust:    One person owns the book. They can:
 
 ### `&` — Look, Don't Touch
 
-`&scores` lends the list. The function can read it, and the caller still owns it afterwards.
-In a signature, `&[i32]` means "a borrowed view of a list of `i32`".
+`&amounts` lends the list. The function can read it, and the caller still owns it afterwards.
+In a signature, `&[u32]` means "a borrowed view of a list of `u32`". What you get by writing `&` is called a *reference*.
 
 This is also why Rust has two string types: a `String` owns its text and frees it, and a `&str` only
 borrows text that something else owns.
 
 ```python
 # Python — nothing in the signature says "I only read this"
-def average(scores: list[int]) -> float:
-    return sum(scores) / len(scores)
+def average(amounts: list[int]) -> float:
+    return sum(amounts) / len(amounts)
 
-scores = [90, 72, 84]
-print(average(scores))   # 82.0
-print(scores)            # [90, 72, 84]
+amounts = [450, 300, 150]
+print(average(amounts))   # 300.0
+print(amounts)            # [450, 300, 150]
 ```
 
 ```rust
 // Rust — & in the signature says "I only read this"
-fn average(scores: &[i32]) -> f64 {
+fn average(amounts: &[u32]) -> f64 {
     let mut total = 0;
-    for score in scores {
-        total += score;   // score is a reference; reading it in a sum works without `*`
+    for amount in amounts {
+        total += amount;   // amount is a reference to a number in the list
     }
-    total as f64 / scores.len() as f64   // a usize has no f64::from, so `as` it is
+    total as f64 / amounts.len() as f64   // a usize has no f64::from, so `as` it is
 }
 
-let scores = vec![90, 72, 84];
-println!("{}", average(&scores));  // 82 — lent, not given away
-println!("{scores:?}");            // ✅ [90, 72, 84] — still ours
+let amounts = vec![450, 300, 150];
+println!("{}", average(&amounts));  // 300 — lent, not given away
+println!("{amounts:?}");            // ✅ [450, 300, 150] — still ours
 ```
 
-Comparing is stricter than adding: inside that loop you would write `*score >= 50`, because both sides
-must have the same type. `*score` is the number behind the reference.
+`*amount` is the number behind the reference. A sum works without the `*`. A comparison does not: inside that loop you
+would write `*amount >= 300`, because both sides must have the same type. Text is the exception: you can compare a `String`
+with text in quotes, as in `*status == "open"`.
 
 ### When Python's Sharing Model Causes Bugs
 
+Both functions below return the amounts from high to low. Only the Python one also changes your own list.
+
 ```python
 # Python — the function quietly reorders the caller's list
-def ranked(scores: list[int]) -> list[int]:
-    scores.sort(reverse=True)
-    return scores
+def ranked(amounts: list[int]) -> list[int]:
+    amounts.sort(reverse=True)
+    return amounts
 
-scores = [72, 95, 88]     # in order of arrival
-print(ranked(scores))     # [95, 88, 72]
-print(scores)             # [95, 88, 72] — the order of arrival is gone!
+amounts = [300, 450, 250]   # in order of arrival
+print(ranked(amounts))      # [450, 300, 250]
+print(amounts)              # [450, 300, 250] — the order of arrival is gone!
 ```
 
 ```rust
 // Rust — borrowing with & means the function cannot change your list
-fn ranked(scores: &[i32]) -> Vec<i32> {
-    // scores.sort();  // ❌ E0596: cannot borrow `*scores` as mutable
-    let mut sorted = scores.to_vec();  // so we must make our own copy
+fn ranked(amounts: &[u32]) -> Vec<u32> {
+    // amounts.sort();  // ❌ E0596: cannot borrow `*amounts` as mutable
+    let mut sorted = amounts.to_vec();  // so we must make our own copy
     sorted.sort();
     sorted.reverse();
     sorted
 }
 
-let scores = vec![72, 95, 88];
-println!("{:?}", ranked(&scores));  // [95, 88, 72]
-println!("{scores:?}");             // ✅ [72, 95, 88] — guaranteed unchanged
+let amounts = vec![300, 450, 250];
+println!("{:?}", ranked(&amounts));  // [450, 300, 250]
+println!("{amounts:?}");             // ✅ [300, 450, 250] — guaranteed unchanged
 ```
 
 ### `&mut` — Look and Change
@@ -240,47 +249,31 @@ so a reader of the call can see that the list may change.
 
 ```python
 # Python — the call looks the same whether or not the list changes
-def add_bonus(scores: list[int]) -> None:
-    for i in range(len(scores)):
-        scores[i] += 5
-    scores.append(100)
+def add_deposit(amounts: list[int]) -> None:
+    for i in range(len(amounts)):
+        amounts[i] += 25
 
-scores = [70, 80]
-add_bonus(scores)
-print(scores)            # [75, 85, 100]
+amounts = [450, 300]
+add_deposit(amounts)
+print(amounts)            # [475, 325]
 ```
 
 ```rust
 // Rust — &mut in the signature AND in the call
-fn add_bonus(scores: &mut Vec<i32>) {
-    for score in scores.iter_mut() {  // lend each number, one at a time
-        *score += 5;                  // to change the value behind the reference, you need `*`
+fn add_deposit(amounts: &mut Vec<u32>) {
+    for amount in amounts {
+        *amount += 25;            // to change the number behind the reference, you need `*`
     }
-    scores.push(100);
 }
 
-let mut scores = vec![70, 80];  // must be `mut` to be lent as &mut
-add_bonus(&mut scores);         // Lend it temporarily
-println!("{scores:?}");         // [75, 85, 100] — still ours
+let mut amounts = vec![450, 300];  // must be `mut` to be lent as &mut
+add_deposit(&mut amounts);         // Lend it temporarily
+println!("{amounts:?}");           // [475, 325] — still ours
 ```
 
 ### Borrowing Rules
 
 At any moment you can have many readers, or one writer, but never both.
-
-```mermaid
-flowchart TD
-    R["Borrowing Rules"] --> IMM["✅ Many &T<br/>(shared/immutable)"]
-    R --> MUT["✅ One &mut T<br/>(exclusive/mutable)"]
-    R --> CONFLICT["❌ &T + &mut T<br/>(while both are still in use)"]
-    IMM --> SAFE["Multiple readers, safe"]
-    MUT --> SAFE2["Single writer, safe"]
-    CONFLICT --> ERR["Compile error!"]
-    style IMM fill:#d4edda
-    style MUT fill:#d4edda
-    style CONFLICT fill:#f8d7da
-    style ERR fill:#f8d7da,stroke:#dc3545
-```
 
 ### A Borrow Ends at Its Last Use
 
@@ -366,7 +359,8 @@ println!("{}", make_name());  // Alice
 A *lifetime* is the stretch of code in which a reference is valid. Usually the compiler works it out:
 in `first_word` there is one input, so the result must borrow from it. With two inputs it cannot know
 which one you return, and it asks (`E0106: missing lifetime specifier`). You answer by giving
-the link a name, `'a`:
+the link a name, `'a`. You introduce the name once, in `<'a>` after the function's name, and then put it behind each `&`
+that belongs together:
 
 ```rust
 fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
@@ -387,7 +381,7 @@ The compiler then holds the caller to it:
 #     if a.len() > b.len() { a } else { b }
 # }
 let long = String::from("a long sentence");
-let result;
+let result;                               // declared now, gets its value below
 {
     let short = String::from("short");
     result = longest(&long, &short);  // ❌ E0597: `short` does not live long enough
@@ -406,38 +400,43 @@ println!("{result}");                 // ...but result might point to it
 You will see these four errors often in your first weeks. Each one comes from a habit that is fine in Python.
 Read the first line, then the underlined lines from top to bottom: they tell the story in order.
 The messages are shortened here. `rustc --explain` (Ch. 2) works for all four.
+"Does not implement the `Copy` trait" means: this type is moved, not copied.
 
 ### E0382: You Used a Value After Giving It Away
 
 **The Python habit**: pass a list to a function and carry on using it.
 
 ```rust,compile_fail,E0382
-fn total(scores: Vec<i32>) -> i32 {
-    scores.iter().sum()
+fn total(amounts: Vec<u32>) -> u32 {
+    let mut sum = 0;
+    for amount in amounts {
+        sum += amount;
+    }
+    sum
 }
 
 fn main() {
-    let scores = vec![90, 72, 85];
-    let sum = total(scores);
-    println!("{scores:?} add up to {sum}");
+    let amounts = vec![450, 300, 250];
+    let sum = total(amounts);
+    println!("{amounts:?} add up to {sum}");
 }
 ```
 
 ```text
-error[E0382]: borrow of moved value: `scores`
-6 |     let scores = vec![90, 72, 85];
-  |         ------ move occurs because `scores` has type `Vec<i32>`, which does not implement the `Copy` trait
-7 |     let sum = total(scores);
-  |                     ------ value moved here
-8 |     println!("{scores:?} add up to {sum}");
-  |                ^^^^^^ value borrowed here after move
+error[E0382]: borrow of moved value: `amounts`
+10 |     let amounts = vec![450, 300, 250];
+   |         ------- move occurs because `amounts` has type `Vec<u32>`, which does not implement the `Copy` trait
+11 |     let sum = total(amounts);
+   |                     ------- value moved here
+12 |     println!("{amounts:?} add up to {sum}");
+   |                ^^^^^^^ value borrowed here after move
 ```
 
-**The fix**: lend it. The function only reads, so change its signature to `fn total(scores: &[i32]) -> i32`
-and call `total(&scores)`.
+**The fix**: lend it. The function only reads, so change its signature to `fn total(amounts: &[u32]) -> u32`
+and call `total(&amounts)`.
 
-The compiler also suggests `scores.clone()`. That works, but it copies the whole list only to read it.
-Try `&` first. A loop can move too: `for s in scores` uses the list up, `for s in &scores` does not.
+The compiler also suggests `amounts.clone()`. That works, but it copies the whole list only to read it.
+Try `&` first. A loop can move too: `for s in amounts` uses the list up, `for s in &amounts` does not.
 
 ### E0502: You Changed Something While Looking at It
 
@@ -502,8 +501,8 @@ error[E0499]: cannot borrow `tags` as mutable more than once at a time
 
 **The fix**: one writer at a time. Often you do not need the extra names at all: call `tags.push(...)` twice.
 
-You get the same error for `&mut scores[0]` and `&mut scores[1]` together, because the compiler
-does not compare the indexes. Write `scores[0] -= 5; scores[1] += 5;` instead.
+You get the same error for `&mut amounts[0]` and `&mut amounts[1]` together, because the compiler
+does not compare the indexes. Write `amounts[0] -= 5; amounts[1] += 5;` instead.
 
 ### E0507: You Took a Value Out of Something You Don't Own
 
@@ -545,15 +544,15 @@ fn main() {
 
 ## What Should My Function Take?
 
-When you write a signature, ask what the function does with the value:
+When you write a signature, ask what the function does with the value. `T` stands for any type, such as `u32` or `String`:
 
 | My function... | Take | Example | The caller writes |
 |----------------|------|---------|-------------------|
 | reads a number, `bool` or `char` | the value | `fn double(n: i32)` | `double(n)` |
 | reads text | `&str` | `fn greet(name: &str)` | `greet(&name)` |
-| reads a list | `&[T]` | `fn total(scores: &[i32])` | `total(&scores)` |
+| reads a list | `&[T]` | `fn total(amounts: &[u32])` | `total(&amounts)` |
 | reads anything else | `&T` | `fn show(when: &(i32, String))` | `show(&when)` |
-| changes the caller's value | `&mut T` | `fn add_bonus(scores: &mut Vec<i32>)` | `add_bonus(&mut scores)` |
+| changes the caller's value | `&mut T` | `fn add_deposit(amounts: &mut Vec<u32>)` | `add_deposit(&mut amounts)` |
 | keeps the value or uses it up | `T` | `fn store(name: String)` | `store(name)` |
 
 And for the result: when in doubt, return an owned value (`String`, `Vec<i32>`).
@@ -570,16 +569,19 @@ Sometimes one owner is not enough, and [Ch. 15](ch15-lifetimes-and-smart-pointer
 
 ## Practice
 
-Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
+**The nightly job.** Tonight's orders are now a list, and every step of the job wants it: the check, the sum, the report. In Python you would just pass it around and hope that nobody changes it. In Rust each step says what it needs: only look, change it, or take it over.
+
+10 quick exercises, one to three minutes each. Start with the first: each one is a piece of [the same system](ch00-introduction.md#the-system-you-work-on).
 
 | Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `ch06 1` | Two names, one list | predict |
+| `ch06 1` | A backup of the orders | predict |
 | `ch06 2` | The same with a number | predict |
-| `ch06 3` | Lend it | fix |
-| `ch06 4` | Just looking | write |
-| `ch06 5` | Change it for me | write |
-| `ch06 6` | Ask for the change | fix |
+| `ch06 3` | Lend the orders | fix |
+| `ch06 4` | Large orders | write |
+| `ch06 5` | A deposit on every order | write |
+| `ch06 6` | One more order | fix |
 | `ch06 7` | Still reading? | predict |
-| `ch06 8` | Look first, change later | fix |
-| `ch06 9` | Where does it come from? | fix |
+| `ch06 8` | The first failure | fix |
+| `ch06 9` | The longer note | fix |
+| `ch06 10` | Mark what failed | write |

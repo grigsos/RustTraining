@@ -25,8 +25,7 @@
     }
 
     const data = await ask({ do: 'open' });
-    const doneKey = n => `ex-done-${chapter}-ex0${n}`;
-    const isDone = n => store(doneKey(n)) === '1';
+    const STEPS = { till: '☕ Tills', read: '📥 Read', check: '✅ Check', total: '🧮 Add up', report: '📊 Report' };
     let n = 1, now = null, last = null, step = 0, busy = false, timer = 0, quiet = false;
 
     const editor = ace.edit($('editor'));
@@ -58,7 +57,8 @@
 
     function dots() {
         [...$('dots').children].forEach((d, i) => {
-            d.classList.toggle('done', isDone(i + 1));
+            d.classList.toggle('done', data.exercises[i].state === 'done');
+            d.classList.toggle('again', data.exercises[i].state === 'again');
             i + 1 === n ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current');
         });
     }
@@ -79,7 +79,10 @@
         }));
         $('check').hidden = $('reset').hidden = quiz;
         $('saved').textContent = '';
-        panel(); dots(); help();
+        $('steps').replaceChildren(...Object.entries(STEPS).map(([key, text]) => {
+            const li = el('li', '', text); if (key === now.step) li.setAttribute('aria-current', 'step'); return li;
+        }));
+        panel(story()); dots(); help(); flag();
         if (!quiz) editor.focus();
     }
 
@@ -87,8 +90,25 @@
     function panel(...cards) { $('right').replaceChildren(...cards); $('right').scrollTop = 0; }
     function card(cls, ...parts) { const c = el('div', `card ${cls}`); c.append(...parts.filter(Boolean)); return c; }
 
+    // Before your first check: where this fits, and where the book explains it
+    function story() {
+        const c = card('story', rich('p', data.intro));
+        const link = el('a', '', `📖 In the book: ${now.about[0]}`); link.href = now.about[1];
+        const p = el('p'); p.append(link); c.append(p);
+        if (now.state === 'again') c.append(el('p', '', `🔁 On your list to do again: ${now.why}.${now.kind === 'predict' ? '' : ' “Start again” clears your old code.'}`));
+        return c;
+    }
+    function flag() { $('again').textContent = now.state === 'again' ? '✓ On your list' : '🔖 Do again later'; }
+    $('again').onclick = async () => {
+        const on = now.state !== 'again';
+        try { await ask({ do: 'log', number: n, what: on ? 'again' : 'not again' }); } catch (e) { return panel(card('bad', el('p', '', e.message))); }
+        now.state = on ? 'again' : now.solved ? 'done' : 'started'; now.why = 'you marked it';
+        flag(); dots();
+    };
+
     function finish() {
-        store(doneKey(n), '1'); dots();
+        now.state = now.helped ? 'again' : 'done'; now.why = now.helped || ''; now.solved = true; now.helped = '';
+        dots(); flag();
         const next = el('button', 'main', n < data.exercises.length ? 'Next →' : data.next ? `Back to the book: Ch. ${data.next.number} →` : 'Back to the book →');
         next.type = 'button';
         next.onclick = () => { if (n < data.exercises.length) location.hash = n + 1; else location.href = data.next ? `/${data.next.file}` : '/index.html'; };
@@ -104,6 +124,7 @@
             if (mine !== n) return;
             last = r;
             button.classList.add(r.state === 'done' ? 'right' : 'wrong');
+            if (r.state !== 'done' && now.state !== 'done') now.helped = 'your first guess was wrong';
             if (r.state !== 'done') { panel(card('bad', el('p', '', 'Not quite.'), rich('p', r.text))); return help(); }
             const proof = el('pre', '', r.proof || '(prints nothing)');
             panel(card('good', rich('p', r.text), el('p', '', r.outcome === 'error' ? 'What the compiler really says:' : 'What it really does:'), proof), finish());
@@ -161,12 +182,13 @@
             return help();
         }
         try {
-            const { code } = await ask({ do: 'answer', number: n });
+            const { code } = await ask({ do: 'answer', number: n, solved: Boolean(finished) });
+            if (!finished) now.helped = 'you opened the answer';
             panel(card('tip', el('p', '', 'One way to write it. Yours may be just as good.'), el('pre', '', code)));
         } catch (e) { panel(card('bad', el('p', '', e.message))); }
     };
     $('check').onclick = check;
-    $('reset').onclick = () => { editor.setValue(now.start, -1); last = null; step = 0; panel(); help(); editor.focus(); };   // Ctrl+Z brings your code back
+    $('reset').onclick = () => { editor.setValue(now.start, -1); last = null; step = 0; panel(story()); help(); editor.focus(); };   // Ctrl+Z brings your code back
     window.addEventListener('hashchange', open);
     window.addEventListener('beforeunload', () => {
         if (timer) fetch('/quick', { method: 'POST', keepalive: true, headers: { 'X-Play-Token': token }, body: JSON.stringify({ do: 'save', chapter, number: n, code: now.code }) });

@@ -120,8 +120,9 @@ def plan() -> list[Chapter]:
 def practice(chapter: Chapter, chapters: list[Chapter]) -> str:
     """The last section of a chapter."""
     if chapter.exercises[0].topic.startswith("ch"):
-        how = ("Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with "
-               "`uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).")
+        how = (f"**The nightly job.** {quick.intro(chapter.exercises[0].topic)}\n\n"
+               f"{len(chapter.exercises)} quick exercises, one to three minutes each. Start with the first: each one is a piece of "
+               "[the same system](ch00-introduction.md#the-system-you-work-on).")
         kind = "Kind"
     else:
         how = ("Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, "

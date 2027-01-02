@@ -5,6 +5,9 @@
 >
 > **Difficulty:** 🟢 Beginner
 
+In ten minutes you will have Rust installed and a program running. After that you will break it on purpose, to learn
+how to read a compiler error.
+
 ### Installing Rust
 ```bash
 # Install Rust via rustup (Linux/macOS/WSL)
@@ -67,6 +70,8 @@ Extensions to install:
 
 ### Hello World, Twice
 
+The same program in both languages. In Rust the code goes inside `fn main()`, and the line ends with `;`.
+
 ```python
 # Python — hello.py, just run it
 print("Hello, world!")
@@ -126,24 +131,6 @@ Added by the first run:                Added by the first run:
 └── uv.lock                            └── Cargo.lock        (like uv.lock)
 ```
 
-```mermaid
-graph LR
-    subgraph Python ["Python Project"]
-        PP["pyproject.toml"] --- PS["src/"]
-        PS --- PM["myproject/"]
-        PM --- PI["__init__.py"]
-        PP --- PV[".venv/ (auto-generated)"]
-    end
-    subgraph Rust ["Rust Project"]
-        RC["Cargo.toml"] --- RS["src/"]
-        RS --- RM["main.rs"]
-        RC --- RTG["target/ (auto-generated)"]
-    end
-    Python ~~~ Rust
-    style Python fill:#ffeeba
-    style Rust fill:#d4edda
-```
-
 Both also start a git repository, unless you are already inside one. In that case they skip `.gitignore` too,
 so make sure `target/` is ignored: it gets big.
 
@@ -172,7 +159,7 @@ so it is faster than `cargo build`. Write a few lines, check, fix, repeat.
 
 ### Your First Compiler Error
 
-Let's break something on purpose. This is fine in Python, but not in Rust:
+Let's break something on purpose. This is fine in Python, but not in Rust. (`{count}` inside the text works like in an f-string.)
 
 ```python
 # Python — any variable can change
@@ -226,6 +213,8 @@ and later errors are often caused by the first one.
 ## Cargo vs uv
 
 ### Project Configuration
+
+The same project file for both tools. Compare the section names.
 
 ```toml
 # Python — pyproject.toml
@@ -313,11 +302,13 @@ Others, such as `struct`, `enum`, `trait` and `move`, are explained in the chapt
 
 ## Practice
 
-Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
+**The nightly job.** Tonight you start the program that closes the day for twelve cafés. Every job like this writes a log, so that is where you begin: a few lines that say what it is doing.
+
+4 quick exercises, one to three minutes each. Start with the first: each one is a piece of [the same system](ch00-introduction.md#the-system-you-work-on).
 
 | Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `ch02 1` | Say hello | write |
-| `ch02 2` | A missing character | fix |
-| `ch02 3` | Let it change | fix |
+| `ch02 1` | The job starts | write |
+| `ch02 2` | Two log lines | fix |
+| `ch02 3` | Count an order | fix |
 | `ch02 4` | When do you find out? | predict |

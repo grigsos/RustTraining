@@ -13,10 +13,12 @@ ACE
   <a id="book" href="/index.html">📖 Book</a>
   <strong id="chapter"></strong>
   <nav id="dots" aria-label="Exercises"></nav>
+  <a href="/progress.html">📋 My progress</a>
   <a href="/exercises/index.html">All exercises</a>
 </header>
 <main>
   <section id="left">
+    <ol id="steps" aria-label="The nightly job"></ol>
     <h1 id="title"></h1>
     <p id="task"></p>
     <div id="editor"></div>
@@ -25,6 +27,7 @@ ACE
       <button id="check" class="main" type="button" title="Ctrl+Enter or Cmd+Enter">▶ Check</button>
       <button id="help" type="button">💡 Hint</button>
       <button id="reset" type="button">↺ Start again</button>
+      <button id="again" type="button" title="Puts this exercise on your list in My progress">🔖 Do again later</button>
       <span id="saved"></span>
     </div>
   </section>

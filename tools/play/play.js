@@ -125,16 +125,64 @@
     pairs.forEach(([p, r]) => pair(ready.get(p), ready.get(r)));
     // The Practice list at the end of a chapter: links, and a tick when done
     document.querySelectorAll('main td:first-child > code').forEach(code => {
-        const hit = code.textContent.match(/^([a-z-]+|ch\d\d) (\d)$/);
+        const hit = code.textContent.match(/^([a-z-]+|ch\d\d) (\d+)$/);
         if (!hit || !document.getElementById('practice')) return;
         const link = el('a', '');
         link.href = hit[1].startsWith('ch') ? `/quick/${hit[1]}.html#${hit[2]}` : `/exercises/${hit[1]}.html#ex0${hit[2]}`;
         code.replaceWith(link);
         link.append(code);
-        try { if (localStorage.getItem(`ex-done-${hit[1]}-ex0${hit[2]}`) === '1') link.before('✅ '); } catch { /* private window */ }
+        link.dataset.exercise = code.textContent;
     });
     const practise = el('a', 'play-link', '🏋 Exercises');
     practise.href = '/exercises/index.html';
-    document.querySelector('.right-buttons')?.prepend(practise);
+    const mine = el('a', 'play-link', '📋 My progress');
+    mine.href = '/progress.html';
+    document.querySelector('.right-buttons')?.prepend(mine, practise);
+
+    // What you read and solved: marks in the Practice list, a 🔖 at each heading, and "I have read this" at the end
+    const here = location.pathname.match(/\/(ch\d\d)[\w-]*\.html$/);
+    async function progress(what, value, title) {
+        const answer = what
+            ? await fetch('/mark', { method: 'POST', headers: { 'X-Play-Token': token }, body: JSON.stringify({ what, value, title }) })
+            : await fetch('/progress.json');
+        if (!answer.ok) throw new Error('Reload this page: the server was restarted.');
+        return answer.json();
+    }
+    if (here) progress().then(data => {
+        const mark = { done: '✅ ', again: '🔁 ', started: '🟡 ' };
+        const state = Object.fromEntries(data.chapters.flatMap(c => c.exercises.map(x => [x.name, x.state])));
+        document.querySelectorAll('a[data-exercise]').forEach(a => a.before(mark[state[a.dataset.exercise]] || ''));
+
+        const saved = new Set(data.again.map(x => x.link));
+        document.querySelectorAll('main h2[id], main h3[id]').forEach(h => {
+            if (h.id === 'practice') return;
+            const place = `${here[0]}#${h.id}`, title = `${here[1].replace(/ch0?/, 'Ch. ')}: ${h.textContent.trim()}`;
+            const b = button('🔖', '', async () => {
+                const on = !saved.has(place);
+                try { await progress(on ? 'bookmark' : 'unbookmark', place, title); } catch (e) { b.title = e.message; return; }
+                on ? saved.add(place) : saved.delete(place);
+                paint();
+            });
+            const paint = () => {
+                b.setAttribute('aria-pressed', String(saved.has(place)));
+                b.title = saved.has(place) ? 'On your list to read again. Click to take it off.' : 'Read this section again later';
+                b.setAttribute('aria-label', b.title);
+            };
+            b.classList.add('play-mark'); paint(); h.append(b);
+        });
+
+        let read = data.chapters.find(c => c.name === here[1])?.read;
+        const done = button('', '', async () => {
+            try {
+                const now = await progress(read ? 'unread' : 'read', here[1]);
+                read = now.chapters.find(c => c.name === here[1]).read;
+            } catch (e) { done.textContent = e.message; return; }
+            label();
+        });
+        const label = () => { done.textContent = read ? `✅ Read on ${read}` : '✔ I have read this chapter'; done.title = read ? 'Click to take this back' : 'Notes it in My progress'; };
+        const box = el('p', 'play-read'); box.append(done); label();
+        const practice = document.getElementById('practice');
+        practice ? practice.before(box) : document.querySelector('main').append(box);
+    }).catch(() => { /* no marks, but the book still works */ });
     document.documentElement.classList.add('play-on');
 })();

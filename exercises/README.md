@@ -80,14 +80,17 @@ Finish a chapter of the book, then do its exercises while it is fresh. You can s
 Chapters 2 to 6 have **quick exercises**: one per screen, one to three minutes each, only in the browser. Your answers and a log
 of your attempts are saved in `exercises/my-answers/`, which git ignores. Nothing leaves your computer.
 
+`exercises/my-answers/PROGRESS.md` lists what you read, what you solved and what to do again. It is also the page **My progress** in
+the browser. What you write there under "My notes" stays.
+
 <!-- plan -->
 | After chapter | Do |
 |---------------|----|
 | 2. Getting Started | 4 quick ones, in the browser |
 | 3. Variables and Types | 8 quick ones, in the browser |
-| 4. Strings and Printing | 1 quick ones, in the browser |
+| 4. Strings and Printing | 6 quick ones, in the browser |
 | 5. Control Flow and Functions | 8 quick ones, in the browser |
-| 6. Ownership and Borrowing | 9 quick ones, in the browser |
+| 6. Ownership and Borrowing | 10 quick ones, in the browser |
 | 7. Structs and Methods | `collections` 3, `python-patterns` 1 |
 | 8. Enums and Pattern Matching | `enums` 1 2 3 4 5 |
 | 9. Data Structures and Collections | `collections` 1 2 4 5 |

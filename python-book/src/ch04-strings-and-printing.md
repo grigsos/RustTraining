@@ -5,31 +5,35 @@
 >
 > **Difficulty:** 🟢 Beginner
 
-This is one of the biggest surprises for Python developers. Rust has **two** main
-string types where Python has one.
+In Rust the type tells you whether a text is yours to change (`String`) or only yours to read (`&str`). Most of this
+chapter follows from that. Python has one string type and hides the difference.
 
-### Python String Handling
+### Two String Types
+
+Python builds a new text when you write `+=`. Rust has one type you can only read, and one you can grow.
+
 ```python
-# Python — one string type, immutable, reference counted
-name = "Alice"                # str — immutable, heap allocated
+# Python — one string type
+name = "Alice"                # str — cannot be changed
 greeting = f"Hello, {name}"   # f-string formatting
 greeting += "!"               # Looks like a change, but builds a new str
 print(greeting)               # Hello, Alice!
 ```
 
-### Rust String Types
 ```rust
-// Rust has TWO string types:
+// Rust — two string types
 
-// 1. &str (string slice) — borrowed, immutable, like a "view" into string data
+// 1. &str — a read-only view of text that is stored somewhere else
 let name: &str = "Alice";           // Points to text stored in the program itself
 
-// 2. String (owned string) — heap-allocated, growable, owned
+// 2. String — owns its text, and can grow
 let mut greeting = String::from("Hello, ");  // Owned, can be modified
 greeting.push_str(name);                     // Add a &str at the end
 greeting.push('!');                          // Add ONE character: single quotes
 println!("{greeting}");                      // Hello, Alice!
 ```
+
+Read `String::from(...)` as "make a `String` out of this". The `push` methods add to the end.
 
 Quotes matter here. In Python `'a'` and `"a"` are the same thing. In Rust `"a"` is a
 `&str`, and `'a'` is a `char`: exactly one character, a type Python doesn't have.
@@ -37,13 +41,12 @@ Quotes matter here. In Python `'a'` and `"a"` are the same thing. In Rust `"a"` 
 ### When to Use Which?
 
 Read `&str` as "a borrowed view of text": you may look at it, but somebody else owns it.
-That is all you need for now. [Ch. 6](ch06-ownership-and-borrowing.md) explains what the `&` really does.
+In front of a value, `&` lends it out: `greet(&s2)` lets `greet` look at `s2`, and `s2` stays yours.
+[Ch. 6](ch06-ownership-and-borrowing.md) explains the rules behind it; here you only need those two sentences.
+
+Look at the two calls at the end. One function takes both kinds of text:
 
 ```rust
-// Think of it like this:
-// &str   = "I'm looking at a string someone else owns"  (read-only view)
-// String = "I own this string and can modify it"        (owned data)
-
 // Function parameters: prefer &str (accepts both types)
 fn greet(name: &str) -> String {
     format!("Hello, {name}!")             // format! creates a new String
@@ -72,18 +75,11 @@ You will meet "expected `String`, found `&str`" a lot in your first week. There 
 - **It really needs its own copy?** Turn the literal into a `String` with `"world".to_string()`
   or `String::from("world")`. Both do the same job.
 
-### Python Developers: Think of it This Way
+### Which One Should I Write?
 
-```text
-Python str     ≈ Rust &str     (you usually read strings)
-Python str     ≈ Rust String   (when you need to own/modify)
-
-Rule of thumb:
-- Function parameters → use &str (most flexible)
-- Struct fields       → use String (struct owns its data)
-- Return values       → use String for newly built text
-- String literals     → automatically &str
-```
+- **A function parameter**: `&str`, because it accepts both kinds.
+- **A return value with newly built text**: `String`.
+- **Text in quotes** in your code is always a `&str`.
 
 ***
 
@@ -99,6 +95,8 @@ byte index    0     1  2    3     4     5
 ```
 
 ### Length: Bytes, Not Characters
+
+The same word, but `len` counts different things:
 
 ```python
 # Python — len() counts characters
@@ -118,6 +116,7 @@ println!("{letters:?}");                // ['h', 'é', 'l', 'l', 'o']
 ```
 
 `.chars()` walks through the text one character at a time, and `.count()` counts the steps.
+`.collect()` gathers the pieces instead. The type after the `:` says into what, here a list of characters.
 If you test only with English text, both numbers agree and the bug stays hidden until
 the first customer called Zoë.
 
@@ -125,6 +124,8 @@ the first customer called Zoë.
 > characters in both languages (three people and two invisible joiners), and 18 bytes.
 
 ### Why `s[0]` Does Not Compile
+
+Python gives you the first character. Rust refuses:
 
 ```python
 # Python
@@ -155,6 +156,8 @@ answer. So Rust makes you say which one you mean.
 
 ### Taking the First Characters Safely
 
+Here is what to write instead of `word[0]`, `word[:2]` and `word[1]`:
+
 ```python
 # Python
 word = "héllo"
@@ -175,7 +178,7 @@ println!("{start}");                               // hé
 println!("{:?}", word.chars().nth(1));             // Some('é') — like word[1]
 ```
 
-`Some('h')` or `None` is Rust's way of saying "there may be nothing here". Python raises an
+`.next()` takes the first character, like Python's `next()`. `Some('h')` or `None` is Rust's way of saying "there may be nothing here". Python raises an
 `IndexError` at runtime. Rust hands you a "maybe" value, and you decide what an empty string
 means. `.unwrap_or('?')` is one way: use the value, or this fallback.
 [Ch. 8](ch08-enums-and-pattern-matching.md) covers this type, `Option`, properly.
@@ -184,7 +187,8 @@ means. `.unwrap_or('?')` is one way: use the value, or this fallback.
 
 ### Slicing, and How It Panics
 
-Slices with a range do compile, but the numbers are **byte** positions:
+Slices with a range do compile, but the numbers are **byte** positions. `0..6` is Python's `0:6`. The `&` is needed because
+a slice is a view of the text, so its type is `&str`:
 
 ```rust
 let file = "report.csv";
@@ -225,6 +229,8 @@ println!("{:?}", word.get(0..99));   // None — no panic
 | `s[::-1]` | `s.chars().rev().collect::<String>()` | Reversed |
 | `s == ""` | `s.is_empty()` | An empty string is not "falsy" |
 
+`::<String>` tells `collect` what to build, when there is no `let` with a type to say it.
+
 > **Key insight**: `.len()` answers "how much memory?", `.chars().count()` answers "how many
 > characters?". Slice with `[a..b]` only at positions you know, for example those that
 > `.find()` gave you. For "the first n characters", use `.chars().take(n)`.
@@ -233,35 +239,33 @@ println!("{:?}", word.get(0..99));   // None — no panic
 
 ## Everyday String Methods
 
-Most of the methods you use every day exist, some under another name.
+Most of the methods you use every day exist, some under another name. Here is a line as a till sends it: the order, a
+note and the status. Both programs take it apart.
+
+Two things to look for. `split` doesn't give you a list: it gives you the pieces one by one, and `.collect()` gathers them
+into a `Vec`. And `join` is the other way round: you call it on the list and pass the separator.
 
 ```python
-# Python string operations
-name, row = "alice", "a,b,c"
-upper = name.upper()                # "ALICE"
-contains = "lic" in name            # True
-starts = name.startswith("al")      # True
-parts = row.split(",")              # ["a", "b", "c"]
-joined = "-".join(parts)            # "a-b-c"
-stripped = "  hello  ".strip()      # "hello"
-replaced = name.replace("a", "A")   # "Alice"
+# Python
+line = "1042;no sugar;PAID"
+lower = line.lower()                # "1042;no sugar;paid"
+sugar = "sugar" in line             # True
+paid = lower.endswith(";paid")      # True
+parts = line.split(";")             # ["1042", "no sugar", "PAID"]
+joined = ",".join(parts)            # "1042,no sugar,PAID"
+status = "  paid ".strip()          # "paid"
 ```
 
 ```rust
-// Rust equivalents
-let (name, row) = ("alice", "a,b,c");
-let upper = name.to_uppercase();           // String — new allocation
-let contains = name.contains("lic");       // bool
-let starts = name.starts_with("al");       // bool
-let parts: Vec<&str> = row.split(',').collect();  // A list of views
-let joined = parts.join("-");              // String
-let stripped = "  hello  ".trim();         // &str — no allocation!
-let replaced = name.replace("a", "A");     // String
+// Rust
+let line = "1042;no sugar;PAID";
+let lower = line.to_lowercase();                   // String — a new text
+let sugar = line.contains("sugar");                // bool
+let paid = lower.ends_with(";paid");               // bool
+let parts: Vec<&str> = line.split(';').collect();  // A list of views
+let joined = parts.join(",");                      // String
+let status = "  paid ".trim();                     // &str — no copy!
 ```
-
-Two things to notice. `split` doesn't give you a list: it gives you the pieces one by one, and
-`.collect()` gathers them into a `Vec`. And `join` is the other way round: you call it
-on the list and pass the separator.
 
 | Python | Rust | You get |
 |--------|------|---------|
@@ -282,7 +286,7 @@ on the list and pass the separator.
 About that last row: `"a" + "b"` does not compile, because neither side owns memory that could
 grow. `format!` always works, so use it until you know better.
 
-> **Key insight**: Some operations return `&str` (no allocation), others return `String`.
+> **Key insight**: Some operations return `&str` (no copy), others return `String`.
 > `.trim()` only has to point at part of the original text, so it returns a view.
 > `.to_uppercase()` has to write new text somewhere, so it returns a new `String`.
 > So the return type shows you which methods copy. In Python you cannot see that.
@@ -291,23 +295,25 @@ grow. `format!` always works, so use it until you know better.
 
 ## Printing and String Formatting
 
+You already know most of this from f-strings. Two things differ: only plain names fit inside `{}`, and `{:?}` prints like `repr()`.
+
 ### Basic Output
 ```python
 # Python
-name, age = "Alice", 30
-print("Hello, World!")
-print("Name:", name, "Age:", age)      # Space-separated
-print(f"Name: {name}, Age: {age}")     # f-string
-print(f"Next year: {age + 1}")         # Any expression works
+order, cups = 1042, 2
+print("Nightly job started")
+print("order:", order, "cups:", cups)     # Space-separated
+print(f"order: {order}, cups: {cups}")    # f-string
+print(f"to pay: {cups * 300}")            # Any expression works
 ```
 
 ```rust
 // Rust
-let (name, age) = ("Alice", 30);
-println!("Hello, World!");
-println!("Name: {} Age: {}", name, age);    // Each {} takes the next argument
-println!("Name: {name}, Age: {age}");       // Inline variables
-println!("Next year: {}", age + 1);         // Expressions go AFTER the string
+let (order, cups) = (1042, 2);
+println!("Nightly job started");
+println!("order: {} cups: {}", order, cups);  // Each {} takes the next argument
+println!("order: {order}, cups: {cups}");     // Inline variables
+println!("to pay: {}", cups * 300);           // Expressions go AFTER the string
 ```
 
 Inline variables look like f-strings, but only plain names fit inside the braces. No
@@ -322,6 +328,9 @@ The `!` means `println!` is a macro: the compiler reads the format string while 
 your program. Count wrong, as in `println!("{} {}", name)`, and it does not compile.
 
 ### Format Specifiers
+
+What follows the `:` is nearly the same as in Python:
+
 ```python
 # Python formatting
 print(f"{3.14159:.2f}")          # "3.14" — 2 decimal places
@@ -364,18 +373,6 @@ println!("{:?}", vec![1, 2, 3]);       // [1, 2, 3] — Debug format
 println!("{:#?}", vec![1, 2, 3]);      // Pretty-printed, one item per line
 ```
 
-Your own types need one extra line, a bit like `@dataclass` writing `__repr__` for you:
-
-```rust
-// To make your types printable, derive Debug:
-#[derive(Debug)]
-struct Point { x: f64, y: f64 }        // Structs come in Ch. 7
-
-let p = Point { x: 1.0, y: 2.0 };
-println!("{:?}", p);                   // Point { x: 1.0, y: 2.0 }
-println!("{p:?}");                     // Same, with inline syntax
-```
-
 ### Quick Reference
 
 | Python | Rust | Notes |
@@ -394,8 +391,15 @@ println!("{p:?}");                     // Same, with inline syntax
 
 ## Practice
 
-Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
+**The nightly job.** Tills do not send numbers. They send lines of text, such as `1042;no sugar;paid`: the order, a note, and whether the payment worked. Before you can count what was paid and what failed, somebody has to read that text. That is the only reason to care about strings here.
+
+6 quick exercises, one to three minutes each. Start with the first: each one is a piece of [the same system](ch00-introduction.md#the-system-you-work-on).
 
 | Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `ch04 1` | Who owns the text? | fix |
+| `ch04 1` | Who owns the status? | fix |
+| `ch04 2` | A line in the report | write |
+| `ch04 3` | Tills are messy | write |
+| `ch04 4` | Did it fail? | write |
+| `ch04 5` | A column for the barista | predict |
+| `ch04 6` | Cents to euros | write |

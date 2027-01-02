@@ -1,274 +1,342 @@
+intro = "Tonight's orders are now a list, and every step of the job wants it: the check, the sum, the report. In Python you would just pass it around and hope that nobody changes it. In Rust each step says what it needs: only look, change it, or take it over."
+
 [[exercise]]
-title = "Two names, one list"
+title = "A backup of the orders"
+step = "read"
+about = "Python Shares, Rust Has One Owner"
 kind = "predict"
-task = "In Python this prints the list twice. What happens in Rust?"
+task = "Two orders came in, and the job wants a backup. In Python this prints the list twice. What happens in Rust?"
 code = '''
 fn main() {
-    let mine = vec![1, 2, 3];
-    let yours = mine;
-    println!("{yours:?}");
-    println!("{mine:?}");
+    let amounts = vec![450, 300];
+    let backup = amounts;
+    println!("{backup:?}");
+    println!("{amounts:?}");
 }
 '''
-options = ["It prints the list twice", "It does not compile", "It prints `[1, 2, 3]`, then `[]`"]
+options = ["It prints the list twice", "It does not compile", "It prints `[450, 300]`, then `[]`"]
 correct = 1
 outcome = "error"
 whys = [
   "Python lets two names share one list. In Rust a value has exactly one owner.",
-  "Right. `let yours = mine;` moves the list to `yours`, and `mine` can no longer be used.",
-  "`mine` is not empty after the move. It cannot be used at all, and the compiler checks that.",
+  "Right. `let backup = amounts;` moves the list to `backup`, and `amounts` can no longer be used. A real backup needs `.clone()`.",
+  "`amounts` is not empty after the move. It cannot be used at all, and the compiler checks that.",
 ]
 hint = "After the second line, who owns the list?"
 rule = "Assigning a list moves it to the new name. The old name can no longer be used."
 
 [[exercise]]
 title = "The same with a number"
+step = "read"
+about = "Copy vs Move"
 kind = "predict"
-task = "Only the value is different now. What happens?"
+task = "Now it is only the number of orders, and not the list. What happens?"
 code = '''
 fn main() {
-    let mine = 7;
-    let yours = mine;
-    println!("{yours} {mine}");
+    let orders = 120;
+    let yesterday = orders;
+    println!("{yesterday} {orders}");
 }
 '''
-options = ["It prints `7 7`", "It does not compile"]
+options = ["It prints `120 120`", "It does not compile"]
 correct = 0
 outcome = "prints"
 whys = [
-  "Right. Small, simple values such as numbers and `bool` are copied, so both names have their own 7.",
+  "Right. Small, simple values such as numbers and `bool` are copied, so both names have their own 120.",
   "That was the list. A number is `Copy`: it is copied, not moved.",
 ]
 hint = "Is a number moved like a list, or is it simply copied?"
 rule = "Numbers, `bool` and `char` are `Copy`. Lists and `String`s are moved."
 
 [[exercise]]
-title = "Lend it"
+title = "Lend the orders"
+step = "total"
+about = "E0382: You Used a Value After Giving It Away"
 kind = "fix"
-task = "`total` takes the list away, so `main` cannot print it any more. Lend the list instead. Change the signature and the call."
+task = "`total` takes the amounts away, so the report cannot print them any more. Lend the list instead. Change the signature and the call."
 start = '''
-fn total(scores: Vec<i32>) -> i32 {
-    scores.iter().sum()
+fn total(amounts: Vec<u32>) -> u32 {
+    let mut sum = 0;
+    for amount in amounts {
+        sum += amount;
+    }
+    sum
 }
 
 fn main() {
-    let scores = vec![90, 72, 85];
-    let sum = total(scores);
-    println!("{scores:?} add up to {sum}");
+    let amounts = vec![450, 300, 250];
+    let sum = total(amounts);
+    println!("{amounts:?} add up to {sum}");
 }
 '''
 answer = '''
-fn total(scores: &[i32]) -> i32 {
-    scores.iter().sum()
+fn total(amounts: &[u32]) -> u32 {
+    let mut sum = 0;
+    for amount in amounts {
+        sum += amount;
+    }
+    sum
 }
 
 fn main() {
-    let scores = vec![90, 72, 85];
-    let sum = total(&scores);
-    println!("{scores:?} add up to {sum}");
+    let amounts = vec![450, 300, 250];
+    let sum = total(&amounts);
+    println!("{amounts:?} add up to {sum}");
 }
 '''
-prints = "[90, 72, 85] add up to 247"
-keep = ['println!("{scores:?} add up to {sum}");']
-hint = "`total` only reads the numbers. Does it need to own the list for that?"
+prints = "[450, 300, 250] add up to 1000"
+keep = ['println!("{amounts:?} add up to {sum}");']
+hint = "`total` only reads the amounts. Does it need to own the list for that?"
 rule = "`&` lends a value without giving it away. You write it twice: in the signature and in the call."
 errors = [
-  { error = "E0308", needs = 'scores:\s*&mut', code = 'fn total(scores: &mut Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(&scores); println!("{scores:?} add up to {sum}"); }', hint = "`&mut` asks for permission to change the list. `total` only reads it." },
-  { error = "E0308", code = 'fn total(scores: &[i32]) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(scores); println!("{scores:?} add up to {sum}"); }', needs = 'scores:\s*&[\s\S]*total\(scores\)', hint = "The signature is right: it asks for a loan. The call still gives the whole list away." },
-  { error = "E0308", code = 'fn total(scores: Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(&scores); println!("{scores:?} add up to {sum}"); }', needs = 'scores:\s*Vec[\s\S]*total\(&', hint = "The call lends the list now, but the signature still asks to own it." },
+  { error = "E0277", needs = 'in\s+&amounts', code = 'fn total(amounts: &[u32]) -> u32 { let mut sum = 0; for amount in &amounts { sum += amount; } sum } fn main() { let amounts = vec![450, 300, 250]; let sum = total(&amounts); println!("{amounts:?} add up to {sum}"); }', hint = "Inside `total` the list is already lent, so the `&` in the loop is one too many." },
+  { error = "E0277", needs = 'amounts:\s*&mut', code = 'fn total(amounts: &mut Vec<u32>) -> u32 { let mut sum = 0; for amount in amounts { sum += amount; } sum } fn main() { let amounts = vec![450, 300, 250]; let sum = total(&amounts); println!("{amounts:?} add up to {sum}"); }', hint = "`&mut` asks for permission to change the list. `total` only reads it." },
+  { error = "E0308", needs = 'amounts:\s*&[\s\S]*total\(amounts\)', code = 'fn total(amounts: &[u32]) -> u32 { let mut sum = 0; for amount in amounts { sum += amount; } sum } fn main() { let amounts = vec![450, 300, 250]; let sum = total(amounts); println!("{amounts:?} add up to {sum}"); }', hint = "The signature is right: it asks for a loan. The call still gives the whole list away." },
+  { error = "E0308", needs = 'amounts:\s*Vec[\s\S]*total\(&', code = 'fn total(amounts: Vec<u32>) -> u32 { let mut sum = 0; for amount in amounts { sum += amount; } sum } fn main() { let amounts = vec![450, 300, 250]; let sum = total(&amounts); println!("{amounts:?} add up to {sum}"); }', hint = "The call lends the list now, but the signature still asks to own it." },
 ]
 notes = [
-  { has = 'clone\(\)', code = 'fn total(scores: Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(scores.clone()); println!("{scores:?} add up to {sum}"); }', say = "This works, but it copies the whole list only to read it. Now lend it with `&`." },
-  { has = '&\s*Vec<', code = 'fn total(scores: &Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(&scores); println!("{scores:?} add up to {sum}"); }', say = "Right. `&[i32]` is the usual way to write it, because it accepts arrays and parts of a list too." },
+  { has = 'clone\(\)', code = 'fn total(amounts: Vec<u32>) -> u32 { let mut sum = 0; for amount in amounts { sum += amount; } sum } fn main() { let amounts = vec![450, 300, 250]; let sum = total(amounts.clone()); println!("{amounts:?} add up to {sum}"); }', say = "This works, but it copies the whole list only to read it. Now lend it with `&`." },
+  { has = '&\s*Vec<', code = 'fn total(amounts: &Vec<u32>) -> u32 { let mut sum = 0; for amount in amounts { sum += amount; } sum } fn main() { let amounts = vec![450, 300, 250]; let sum = total(&amounts); println!("{amounts:?} add up to {sum}"); }', say = "Right. `&[u32]` is the usual way to write it, because it accepts arrays and parts of a list too." },
 ]
 
 [[exercise]]
-title = "Just looking"
+title = "Large orders"
+step = "check"
+about = "`&` — Look, Don't Touch"
 kind = "write"
-task = "Count how many scores are `limit` or higher. `scores` is only lent to you."
+task = "The bank wants to know how many orders are `limit` cents or more. `amounts` is only lent to you."
 start = '''
-fn count_passes(scores: &[i32], limit: i32) -> usize {
+fn count_large(amounts: &[u32], limit: u32) -> usize {
     let mut count = 0;
-    for score in scores {
+    for amount in amounts {
         
     }
     count
 }
 '''
 answer = '''
-fn count_passes(scores: &[i32], limit: i32) -> usize {
+fn count_large(amounts: &[u32], limit: u32) -> usize {
     let mut count = 0;
-    for score in scores {
-        if *score >= limit {
+    for amount in amounts {
+        if *amount >= limit {
             count += 1;
         }
     }
     count
 }
 '''
-input = "(Vec<i32>, i32)"
-names = ["scores", "limit"]
-call = "count_passes(&i.0, i.1)"
-random = "(r.list(8, 0, 20), r.i32(0, 20))"
+input = "(Vec<u32>, u32)"
+names = ["amounts", "limit"]
+call = "count_large(&i.0, i.1)"
+random = "(r.amounts(8, 0, 20), r.u32(0, 20))"
 also = "(vec![], 5), (vec![5], 5), (vec![4, 5, 6], 5)"
-hint = "The list is lent, so each `score` is a reference to a number. How do you get at the number itself?"
-rule = "`*score` is the number behind the reference. A comparison needs the same type on both sides."
+hint = "The list is lent, so each `amount` is a reference to a number. How do you get at the number itself?"
+rule = "`*amount` is the number behind the reference. A comparison needs the same type on both sides."
 wrong = [
-  { code = "fn count_passes(scores: &[i32], limit: i32) -> usize { let mut count = 0; for score in scores { if *score > limit { count += 1; } } count }", hint = "A score of exactly `limit` counts too." },
+  { code = "fn count_large(amounts: &[u32], limit: u32) -> usize { let mut count = 0; for amount in amounts { if *amount > limit { count += 1; } } count }", hint = "An order of exactly `limit` counts too." },
 ]
 errors = [
-  { error = "E0308", needs = 'count\s*\+=\s*\*?score', code = "fn count_passes(scores: &[i32], limit: i32) -> usize { let mut count = 0; for score in scores { if *score >= limit { count += *score; } } count }", hint = "Your comparison is fine. But you add the score itself, and the task asks how many there are." },
-  { error = "E0308", code = "fn count_passes(scores: &[i32], limit: i32) -> usize { let mut count = 0; for score in scores { if score >= limit { count += 1; } } count }", hint = "You compare a reference with a number. Which sign gets you the number behind a reference?" },
+  { error = "E0308", needs = 'count\s*\+=\s*\*?amount', code = "fn count_large(amounts: &[u32], limit: u32) -> usize { let mut count = 0; for amount in amounts { if *amount >= limit { count += *amount; } } count }", hint = "Your comparison is fine. But you add the amount itself, and the bank asks how many there are." },
+  { error = "E0308", code = "fn count_large(amounts: &[u32], limit: u32) -> usize { let mut count = 0; for amount in amounts { if amount >= limit { count += 1; } } count }", hint = "You compare a reference with a number. Which sign gets you the number behind a reference?" },
 ]
 
 [[exercise]]
-title = "Change it for me"
+title = "A deposit on every order"
+step = "total"
+about = "`&mut` — Look and Change"
 kind = "write"
-task = "Add `bonus` to every score in the caller's list. Nothing is returned."
+task = "From today every order costs `deposit` cents more. Change the amounts in the caller's list. Nothing is returned."
 start = '''
-fn add_bonus(scores: &mut [i32], bonus: i32) {
-    for score in scores {
+fn add_deposit(amounts: &mut Vec<u32>, deposit: u32) {
+    for amount in amounts {
         
     }
 }
 '''
 answer = '''
-fn add_bonus(scores: &mut [i32], bonus: i32) {
-    for score in scores {
-        *score += bonus;
+fn add_deposit(amounts: &mut Vec<u32>, deposit: u32) {
+    for amount in amounts {
+        *amount += deposit;
     }
 }
 '''
-input = "(Vec<i32>, i32)"
-names = ["scores", "bonus"]
-call = "{ let mut list = i.0; add_bonus(&mut list, i.1); list }"
-random = "(r.list(6, 0, 100), r.i32(-10, 10))"
-also = "(vec![], 5), (vec![70, 80], 5)"
-hint = "`score` is a reference into the list. Do you want to change the reference, or the number it points to?"
+input = "(Vec<u32>, u32)"
+names = ["amounts", "deposit"]
+call = "{ let mut list = i.0; add_deposit(&mut list, i.1); list }"
+random = "(r.amounts(6, 0, 900), r.u32(0, 50))"
+also = "(vec![], 5), (vec![450, 300], 25)"
+hint = "`amount` is a reference into the list. Do you want to change the reference, or the number it points to?"
 rule = "`*` reaches the value behind a reference. `&mut` allows you to change it."
 wrong = [
-  { code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { *score + bonus; } }", hint = "You calculate the new score, but nothing puts it back into the list." },
-  { code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { *score = bonus; } }", hint = "You replace the score by the bonus. It should be added to it." },
+  { code = "fn add_deposit(amounts: &mut Vec<u32>, deposit: u32) { for amount in amounts { *amount + deposit; } }", hint = "You calculate the new amount, but nothing puts it back into the list." },
+  { code = "fn add_deposit(amounts: &mut Vec<u32>, deposit: u32) { for amount in amounts { *amount = deposit; } }", hint = "You replace the amount by the deposit. It should be added to it." },
 ]
 errors = [
-  { error = "E0368", code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { score += bonus; } }", hint = "You try to change the reference itself. One character in front of `score` gets you to the number." },
-  { error = "E0308", code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { score = *score + bonus; } }", hint = "On the left side you still have the reference. It needs the same sign as on the right." },
+  { error = "E0368", code = "fn add_deposit(amounts: &mut Vec<u32>, deposit: u32) { for amount in amounts { amount += deposit; } }", hint = "You try to change the reference itself. One character in front of `amount` gets you to the number." },
+  { error = "E0308", code = "fn add_deposit(amounts: &mut Vec<u32>, deposit: u32) { for amount in amounts { amount = *amount + deposit; } }", hint = "On the left side you still have the reference. It needs the same sign as on the right." },
 ]
 
 [[exercise]]
-title = "Ask for the change"
+title = "One more order"
+step = "read"
+about = "`&mut` — Look and Change"
 kind = "fix"
-task = "`add_late` adds a score to the caller's list. The function is right, but `main` does not compile. Repair `main`."
+task = "A till was offline and sends its order late. `add_late` is right, but `main` does not compile. Repair `main`."
 start = '''
-fn add_late(scores: &mut Vec<i32>) {
-    scores.push(100);
+fn add_late(amounts: &mut Vec<u32>) {
+    amounts.push(250);
 }
 
 fn main() {
-    let scores = vec![70, 80];
-    add_late(&scores);
-    println!("{scores:?}");
+    let amounts = vec![450, 300];
+    add_late(&amounts);
+    println!("{amounts:?}");
 }
 '''
 answer = '''
-fn add_late(scores: &mut Vec<i32>) {
-    scores.push(100);
+fn add_late(amounts: &mut Vec<u32>) {
+    amounts.push(250);
 }
 
 fn main() {
-    let mut scores = vec![70, 80];
-    add_late(&mut scores);
-    println!("{scores:?}");
+    let mut amounts = vec![450, 300];
+    add_late(&mut amounts);
+    println!("{amounts:?}");
 }
 '''
-prints = "[70, 80, 100]"
-keep = ["fn add_late(scores: &mut Vec<i32>) {", "scores.push(100);", 'println!("{scores:?}");']
+prints = "[450, 300, 250]"
+keep = ["fn add_late(amounts: &mut Vec<u32>) {", "amounts.push(250);", 'println!("{amounts:?}");']
 hint = "The function wants to change the list. Does the call allow that, and may the list change at all?"
 rule = "Permission to change is written in three places: the signature, the call, and where the variable is created."
 errors = [
-  { error = "E0596", code = 'fn add_late(scores: &mut Vec<i32>) { scores.push(100); } fn main() { let scores = vec![70, 80]; add_late(&mut scores); println!("{scores:?}"); }', hint = "The call is right now. But `scores` itself was created as a variable that never changes." },
-  { error = "E0308", code = 'fn add_late(scores: &mut Vec<i32>) { scores.push(100); } fn main() { let mut scores = vec![70, 80]; add_late(&scores); println!("{scores:?}"); }', needs = 'add_late\(&scores', hint = "The call lends the list for reading only. The signature asks for a loan that allows changes." },
+  { error = "E0596", code = 'fn add_late(amounts: &mut Vec<u32>) { amounts.push(250); } fn main() { let amounts = vec![450, 300]; add_late(&mut amounts); println!("{amounts:?}"); }', hint = "The call is right now. But `amounts` itself was created as a variable that never changes." },
+  { error = "E0308", needs = 'add_late\(&amounts', code = 'fn add_late(amounts: &mut Vec<u32>) { amounts.push(250); } fn main() { let mut amounts = vec![450, 300]; add_late(&amounts); println!("{amounts:?}"); }', hint = "The call lends the list for reading only. The signature asks for a loan that allows changes." },
 ]
 
 [[exercise]]
 title = "Still reading?"
+step = "report"
+about = "A Borrow Ends at Its Last Use"
 kind = "predict"
-task = "`look` reads the list, and then the list changes. What happens?"
+task = "The report looks at the failed orders, and then one more fails. What happens?"
 code = '''
 fn main() {
-    let mut data = vec![1, 2];
-    let look = &data;
-    println!("{look:?}");
-    data.push(3);
-    println!("{data:?}");
+    let mut failed = vec![1042, 1043];
+    let report = &failed;
+    println!("{report:?}");
+    failed.push(1050);
+    println!("{failed:?}");
 }
 '''
-options = ["It does not compile: `data` is lent to `look`", "It prints `[1, 2]`, then `[1, 2, 3]`"]
+options = ["It does not compile: `failed` is lent to `report`", "It prints `[1042, 1043]`, then `[1042, 1043, 1050]`"]
 correct = 1
 outcome = "prints"
 whys = [
-  "It would be, if `look` were used once more after the `push`. But its last use is the line before.",
-  "Right. A loan ends at its last use, not at the closing brace. After that, `data` may change again.",
+  "It would be, if `report` were used once more after the `push`. But its last use is the line before.",
+  "Right. A loan ends at its last use, not at the closing brace. After that, `failed` may change again.",
 ]
-hint = "On which line is `look` used for the last time?"
+hint = "On which line is `report` used for the last time?"
 rule = "A reference counts only until the last line that uses it."
 
 [[exercise]]
-title = "Look first, change later"
+title = "The first failure"
+step = "report"
+about = "E0502: You Changed Something While Looking at It"
 kind = "fix"
-task = "Make this print `Ada, 3 names`. Do not change the `println!` line."
+task = "The report names the first reason and how many there are. Make it print `no money, 3 failed`. Do not change the `println!` line."
 start = '''
 fn main() {
-    let mut names = vec![String::from("Ada"), String::from("Bo")];
-    let first = &names[0];
-    names.push(String::from("Cleo"));
-    println!("{first}, {} names", names.len());
+    let mut reasons = vec![String::from("no money"), String::from("no network")];
+    let first = &reasons[0];
+    reasons.push(String::from("old card"));
+    println!("{first}, {} failed", reasons.len());
 }
 '''
 answer = '''
 fn main() {
-    let mut names = vec![String::from("Ada"), String::from("Bo")];
-    names.push(String::from("Cleo"));
-    let first = &names[0];
-    println!("{first}, {} names", names.len());
+    let mut reasons = vec![String::from("no money"), String::from("no network")];
+    reasons.push(String::from("old card"));
+    let first = &reasons[0];
+    println!("{first}, {} failed", reasons.len());
 }
 '''
-prints = "Ada, 3 names"
-keep = ['println!("{first}, {} names", names.len());']
+prints = "no money, 3 failed"
+keep = ['println!("{first}, {} failed", reasons.len());']
 hint = "`first` looks into the list while `push` changes it. Does `first` have to look that early?"
 rule = "Many readers or one writer, never both at once. Change the order of the lines, or take your own copy."
 errors = [
-  { error = "E0507", code = 'fn main() { let mut names = vec![String::from("Ada"), String::from("Bo")]; let first = names[0]; names.push(String::from("Cleo")); println!("{first}, {} names", names.len()); }', hint = "Without `&` you take the text out of the list, and that would leave a hole. Look at it, or copy it." },
+  { error = "E0507", code = 'fn main() { let mut reasons = vec![String::from("no money"), String::from("no network")]; let first = reasons[0]; reasons.push(String::from("old card")); println!("{first}, {} failed", reasons.len()); }', hint = "Without `&` you take the text out of the list, and that would leave a hole. Look at it, or copy it." },
 ]
 notes = [
-  { has = 'clone\(\)', code = 'fn main() { let mut names = vec![String::from("Ada"), String::from("Bo")]; let first = names[0].clone(); names.push(String::from("Cleo")); println!("{first}, {} names", names.len()); }', say = "Right, and sometimes you need the copy. Here you can do without it: change the order of two lines." },
+  { has = 'clone\(\)', code = 'fn main() { let mut reasons = vec![String::from("no money"), String::from("no network")]; let first = reasons[0].clone(); reasons.push(String::from("old card")); println!("{first}, {} failed", reasons.len()); }', say = "Right, and sometimes you need the copy. Here you can do without it: change the order of two lines." },
 ]
 
 [[exercise]]
-title = "Where does it come from?"
+title = "The longer note"
+step = "report"
+about = "Lifetimes — A Brief Introduction"
 kind = "fix"
-task = "The result borrows from `a` or from `b`, and the compiler cannot tell which. Link them with the name `'a`, as the book does with `longest`."
+task = "The report has room for one note, so of two orders it shows the longer one. The result borrows from `a` or from `b`, and the compiler cannot tell which. Link them with the name `'a`, as the book does with `longest`."
 start = '''
-fn longer(a: &str, b: &str) -> &str {
+fn longer_note(a: &str, b: &str) -> &str {
     if a.len() > b.len() { a } else { b }
 }
 '''
 answer = '''
-fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
+fn longer_note<'a>(a: &'a str, b: &'a str) -> &'a str {
     if a.len() > b.len() { a } else { b }
 }
 '''
 input = "(String, String)"
 names = ["a", "b"]
-call = "longer(&i.0, &i.1).to_string()"
+call = "longer_note(&i.0, &i.1).to_string()"
 random = "(r.word(), r.word())"
+also = "(String::from(\"no sugar\"), String::from(\"to go\")), (String::new(), String::new())"
 keep = ["if a.len() > b.len() { a } else { b }"]
-also = "(String::from(\"long\"), String::from(\"no\")), (String::new(), String::new())"
 hint = "How many places need the name? Count the references, and remember to introduce the name first."
 rule = "You introduce the name once, in `<'a>` after the function's name, and then put it behind every `&` that belongs together."
 errors = [
-  { error = "E0106", needs = "<'a>", code = "fn longer<'a>(a: &'a str, b: &'a str) -> &str { if a.len() > b.len() { a } else { b } }", hint = "The name is introduced. One reference in the first line still does not carry it." },
-  { error = "E0106", code = "fn longer(a: &str, b: &str) -> &str { if a.len() > b.len() { a } else { b } }", hint = "The compiler asks where the result comes from. Which two inputs could it be?" },
-  { error = "E0261", code = "fn longer(a: &'a str, b: &'a str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "You use the name `'a`, but you have not introduced it. That happens right after `longer`." },
-  { error = "E0621", code = "fn longer<'a>(a: &'a str, b: &str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "You linked only one of the two inputs, but the result can come from either." },
+  { error = "E0106", needs = "<'a>", code = "fn longer_note<'a>(a: &'a str, b: &'a str) -> &str { if a.len() > b.len() { a } else { b } }", hint = "The name is introduced. One reference in the first line still does not carry it." },
+  { error = "E0106", code = "fn longer_note(a: &str, b: &str) -> &str { if a.len() > b.len() { a } else { b } }", hint = "The compiler asks where the result comes from. Which two inputs could it be?" },
+  { error = "E0261", code = "fn longer_note(a: &'a str, b: &'a str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "You use the name `'a`, but you have not introduced it. That happens right after `longer_note`." },
+  { error = "E0621", needs = 'a: &str, b: &str', code = "fn longer_note<'a>(a: &str, b: &str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "Only the result carries the name. Which two inputs can it come from?" },
+  { error = "E0621", code = "fn longer_note<'a>(a: &'a str, b: &str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "You linked only one of the two inputs, but the result can come from either." },
+]
+
+[[exercise]]
+title = "Mark what failed"
+step = "check"
+about = "What Should My Function Take?"
+kind = "write"
+task = "At midnight, an order that is still `open` was never paid. Change every `open` in the caller's list to `failed`, and leave the others alone."
+start = '''
+fn close_open(statuses: &mut Vec<String>) {
+    for status in statuses {
+        
+    }
+}
+'''
+answer = '''
+fn close_open(statuses: &mut Vec<String>) {
+    for status in statuses {
+        if *status == "open" {
+            *status = String::from("failed");
+        }
+    }
+}
+'''
+input = "(Vec<String>,)"
+names = ["statuses"]
+call = "{ let mut list = i.0; close_open(&mut list); list }"
+random = '({ let n = r.u32(0, 5); (0..n).map(|_| r.pick(&["open", "paid", "failed"])).collect() },)'
+also = '(vec![],), (vec![String::from("open")],), (vec![String::from("paid")],)'
+hint = "This is \"A deposit on every order\" again, but with text and a condition. What did you need to reach the value itself?"
+rule = "The list owns its texts, so put a new `String` in the place of the old one: `*status = ...`"
+wrong = [
+  { code = 'fn close_open(statuses: &mut Vec<String>) { for status in statuses { *status = String::from("failed"); } }', hint = "Now every order failed, also the paid ones. Change it only if it is `open`." },
+  { code = 'fn close_open(statuses: &mut Vec<String>) { for status in statuses { if *status != "paid" { *status = String::from("paid"); } } }', hint = "You turn them into `paid`. That makes the owner happy, but it is not true." },
+]
+errors = [
+  { error = "E0308", needs = '\*status\s*=\s*"', code = 'fn close_open(statuses: &mut Vec<String>) { for status in statuses { if *status == "open" { *status = "failed"; } } }', hint = "`\"failed\"` is a `&str`, but the list holds `String`s. Ch. 4 has two ways to turn one into the other." },
+  { error = "E0308", needs = '[^*]status\s*=\s*[^=]', code = 'fn close_open(statuses: &mut Vec<String>) { for status in statuses { if *status == "open" { status = String::from("failed"); } } }', hint = "You try to replace the reference itself. One character in front of `status` gets you to the text in the list." },
 ]

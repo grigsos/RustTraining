@@ -243,13 +243,17 @@
     Promise.all(ready).then(() => setTimeout(() => {
         if (!moved && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     }, 100));
-    // A tick behind every finished exercise in the plan
+    // The state of every exercise in the plan, as in My progress
     if (!document.querySelector('.play-exercise')) {
-        document.querySelectorAll('main li > a').forEach(a => {
-            const hit = a.getAttribute('href').replace(/^\/quick\/(ch\d\d)\.html#(\d)$/, '$1.html#ex0$2').match(/^([a-z-]+|ch\d\d)\.html#(ex\d\d)$/);
-            if (hit && isDone(hit[1], hit[2])) a.before('✅ ');
-        });
+        fetch('/progress.json').then(r => r.json()).then(data => {
+            const mark = { done: '✅ ', again: '🔁 ', started: '🟡 ' };
+            const state = Object.fromEntries(data.chapters.flatMap(c => c.exercises.map(x => [x.name, x.state])));
+            document.querySelectorAll('main li > a').forEach(a => a.before(mark[state[a.textContent]] || ''));
+        }).catch(() => { /* no marks, but the links work */ });
     }
+    const mine = el('a', 'play-link', '📋 My progress');
+    mine.href = '/progress.html';
+    document.querySelector('.right-buttons')?.prepend(mine);
     const book = el('a', 'play-link', '📖 Book');
     book.href = '/index.html';
     document.querySelector('.right-buttons')?.prepend(book);

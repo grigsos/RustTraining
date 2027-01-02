@@ -13,7 +13,7 @@ The time shown is the example's own: it starts when your code starts, not when y
 Compiling, starting Python and the scan macOS does on every new program are left out.
 
 This program runs code, so it is careful about who may ask:
-it listens on this computer only, and /run, /exercise and /quick need a secret that only the served pages contain.
+it listens on this computer only, and /run, /exercise, /quick and /mark need a secret that only the served pages contain.
 """
 
 import argparse
@@ -36,6 +36,7 @@ from typing import NamedTuple
 
 import build_exercises
 import mistakes
+import progress
 import quick
 
 REPO = Path(__file__).resolve().parent.parent
@@ -213,7 +214,9 @@ def exercise(ask: dict[str, object], folder: str) -> dict[str, object]:
         if ask["do"] == "save":
             return {}
     with one_check:
-        return check(topic, name, header + code, folder)
+        result = check(topic, name, header + code, folder)
+    progress.record(exercise=f"{topic} {int(name[2:])}", did="check", result=result["state"])
+    return result
 
 
 def without_header(source: str) -> str:
@@ -244,19 +247,22 @@ def quick_exercise(ask: dict[str, object]) -> dict[str, object]:
     if chapter not in quick.chapters():
         raise ValueError(chapter)
     exercises = quick.load(chapter)
-    mine = EXERCISES / "my-answers"
+    mine = progress.MINE
     if do == "open":
         book = build_exercises.plan()
         at = next(i for i, c in enumerate(book) if c.number == int(chapter[2:]))
         after = book[at + 1] if at + 1 < len(book) else None
+        states = progress.exercises(progress.events())
         shown = []
-        for number, e in enumerate(exercises, 1):
-            file = mine / f"{chapter}-{number}.rs"
+        for e in exercises:
+            file = mine / f"{chapter}-{e['id']}.rs"
             start = e.get("start") or e["code"]
             code = file.read_text() if e["kind"] != "predict" and file.exists() else start
-            shown.append({k: e.get(k) for k in ("title", "kind", "task", "options", "hint", "rule")} | {"start": start, "code": code})
+            shown.append({k: e.get(k) for k in ("title", "kind", "task", "options", "hint", "rule", "step")} | {
+                "start": start, "code": code, "about": quick.section(chapter, e),
+                "state": states.get(f"{chapter} {e['id']}", {}).get("state", ""), "why": states.get(f"{chapter} {e['id']}", {}).get("why", "")})
         return {
-            "number": book[at].number, "title": book[at].title, "file": book[at].file[:-3] + ".html", "exercises": shown,
+            "number": book[at].number, "title": book[at].title, "file": book[at].file[:-3] + ".html", "exercises": shown, "intro": quick.intro(chapter),
             "next": {"number": after.number, "file": after.file[:-3] + ".html"} if after else None,
         }
     number = int(str(ask["number"]))
@@ -266,7 +272,7 @@ def quick_exercise(ask: dict[str, object]) -> dict[str, object]:
     mine.mkdir(exist_ok=True)
     result: dict[str, object] = {}
     if "code" in ask and e["kind"] != "predict":
-        (mine / f"{chapter}-{number}.rs").write_text(str(ask["code"]))
+        (mine / f"{chapter}-{e['id']}.rs").write_text(str(ask["code"]))
     if do == "save":
         return result
     if do == "check":
@@ -276,12 +282,24 @@ def quick_exercise(ask: dict[str, object]) -> dict[str, object]:
         result = {"code": e["answer"]}
     elif do != "log":
         raise ValueError(do)
-    note = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "exercise": f"{chapter} {number}", "did": ask.get("what", do)}
+    note = {"exercise": f"{chapter} {e['id']}", "did": ask.get("what", do)}
     if do == "check":
-        note |= {"result": result["state"], "title": result.get("title", ""), "code": ask.get("code", ask.get("choice"))}
-    with (mine / "log.jsonl").open("a") as log:
-        log.write(json.dumps(note) + "\n")
+        note |= {"result": result["state"], "title": result.get("title", "")} | {k: ask[k] for k in ("code", "choice") if k in ask}
+    if not (do == "answer" and ask.get("solved")):  # looking at our answer after your own is no help
+        progress.record(**note)
     return result
+
+
+def mark(ask: dict[str, object]) -> dict[str, object]:
+    """Notes that you read a chapter, or want to read a section again."""
+    what, value = str(ask["what"]), str(ask["value"])
+    if what in ("read", "unread") and re.fullmatch(r"ch\d\d", value):
+        progress.record(**{what: value})
+    elif what in ("bookmark", "unbookmark") and re.fullmatch(r"/ch[\w-]+\.html#[\w-]+", value):
+        progress.record(**{what: value, "title": str(ask.get("title", ""))[:200]})
+    else:
+        raise ValueError(what)
+    return progress.overview()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -317,6 +335,10 @@ class Handler(SimpleHTTPRequestHandler):
             page = (ASSETS / "quick.html").read_text(encoding="utf-8")
             page = page.replace("ACE", f'<meta name="play-token" content="{TOKEN}">' + "".join(f'<script src="/exercises/{s}"></script>' for s in scripts))
             return self._send(page.encode(), "text/html; charset=utf-8")
+        if self.path.split("?")[0] == "/progress.html":
+            return self._send(progress.page().encode(), "text/html; charset=utf-8")
+        if self.path.split("?")[0] == "/progress.json":
+            return self._send(json.dumps(progress.overview()).encode(), "application/json")
         file = Path(self.translate_path(self.path))
         if file.is_dir():
             file /= "index.html"
@@ -335,7 +357,7 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin", "").removeprefix("http://")
         token = self.headers.get("X-Play-Token", "")
         if (
-            self.path not in ("/run", "/exercise", "/quick")
+            self.path not in ("/run", "/exercise", "/quick", "/mark")
             or not self._is_own()
             or origin not in self.own_hosts
             or not hmac.compare_digest(token.encode(), TOKEN.encode())
@@ -351,6 +373,8 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._send(json.dumps(exercise(ask, folder)).encode(), "application/json")
             if self.path == "/quick":
                 return self._send(json.dumps(quick_exercise(ask)).encode(), "application/json")
+            if self.path == "/mark":
+                return self._send(json.dumps(mark(ask)).encode(), "application/json")
             language, code = ask["language"], str(ask["code"])
         except (ValueError, KeyError, TypeError, IndexError):
             return self.send_error(400)

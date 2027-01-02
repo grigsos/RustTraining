@@ -7,216 +7,145 @@
 >
 > 📌 **See also**: [Ch. 4 — Strings and Printing](ch04-strings-and-printing.md) covers `String` vs `&str` and `println!` formatting.
 
-### Python Variable Declaration
+Two habits from Python change here: a variable keeps its value unless you say otherwise, and every
+number has a fixed size. Both sound strict. Both catch real mistakes, such as a price that changes by accident.
+
+### Declaring Variables
+
+In Python a variable can get a new value, and even a new type. In Rust you have to ask for the first with
+`mut`, and the second never works.
+
 ```python
-# Python — everything is mutable, dynamically typed
-count = 0          # Mutable, type inferred as int
-count = 5          # ✅ Works
-count = "hello"    # ✅ Works — type can change! (dynamic typing)
+# Python — everything can change, even the type
+orders = 0             # an int
+orders = 5             # ✅ Works
+orders = "five"        # ✅ Works — and breaks something later
 
 # "Constants" are just convention:
-MAX_SIZE = 1024    # Nothing prevents MAX_SIZE = 999 later
-# With `MAX_SIZE: Final = 1024`, a type checker complains. Python itself still doesn't.
+MAX_ORDERS = 1024      # Nothing prevents MAX_ORDERS = 999 later
+# With `MAX_ORDERS: Final = 1024`, a type checker complains. Python itself still doesn't.
 ```
 
-### Rust Variable Declaration
 ```rust
-// Rust — immutable by default, statically typed
-let count = 0;           // Immutable, type inferred as i32
-// count = 5;            // ❌ Compile error: cannot assign twice to immutable variable
-// count = "hello";      // ❌ Compile error: expected integer, found &str
+// Rust — fixed unless you write `mut`
+let orders = 0;           // cannot change
+// orders = 5;            // ❌ Compile error: cannot assign twice to immutable variable
 
-let mut count = 0;       // Explicitly mutable
-count = 5;               // ✅ Works
-// count = "hello";      // ❌ Still can't change type
+let mut orders = 0;       // can change
+orders = 5;               // ✅ Works
+// orders = "five";       // ❌ Still can't change type: expected integer, found `&str`
 
-const MAX_SIZE: usize = 1024; // True constant — enforced by compiler, type is mandatory
+const MAX_ORDERS: i32 = 1024; // True constant — enforced by the compiler, and you must write the type
 ```
+
+`&str` in that error is the type of text in quotes. Ch. 4 explains it.
 
 ### Key Mental Shift for Python Developers
 
-In Python, variables are labels that point to objects. In Rust, variables are named storage
-locations that **own** their values. Reusing a name looks the same in both, but does something different:
+In Python, a variable is a label on an object. In Rust, a variable is a place that **holds** its value.
+Reusing a name looks the same in both, but does something different. Watch `price` at the end:
 
 ```python
-# Python — the same label now points to a new object
-text = "42"
-text = int(text)     # Same name, different type
-text = text * 2      # 84
+# Python — one variable, changed twice
+price = 300
+price = price * 2      # the order has two cups
+print(price)           # 600
 
-y = 1
 if True:
-    y = 2            # Same variable: no new scope here
-print(y)             # 2
+    price = price - 50   # happy hour: still the same variable
+print(price)           # 550
 ```
 
 ```rust
 // Rust — each `let` creates a NEW variable. This is called shadowing.
-let text = "42";                          // &str
-let text = text.parse::<i32>().unwrap();  // Now it's i32 (unwrap = panic if it's not a number, see Ch. 10)
-let text = text * 2;                      // 84 — another new variable
-println!("{text}");
+let price = 300;
+let price = price * 2;       // a second variable, made from the first
+println!("{price}");         // 600
 
-let y = 1;
 {
-    let y = 2;       // A new `y` that hides the outer one, only inside these braces
-    println!("{y}"); // 2
+    let price = price - 50;  // a third one, only inside these braces
+    println!("{price}");     // 550
 }
-println!("{y}");     // 1 — the outer `y` was hidden, not changed
+println!("{price}");         // 600 — the outer `price` was hidden, not changed
 ```
 
-Shadowing is not `mut`: without `let` you change the existing variable, and its type must stay the same.
+`{price}` inside the text works like in an f-string.
 
-### Practical Example: Counter
-```python
-# Python version
-class Counter:
-    def __init__(self) -> None:
-        self.value = 0
-    
-    def increment(self) -> None:
-        self.value += 1
-    
-    def get_value(self) -> int:
-        return self.value
-
-c = Counter()
-c.increment()
-print(c.get_value())  # 1
-```
-
-```rust
-// Rust version — don't worry about the details, structs and methods get their own chapter (Ch. 7)
-struct Counter {
-    value: i64,
-}
-
-impl Counter {
-    fn new() -> Self {
-        Counter { value: 0 }
-    }
-
-    fn increment(&mut self) {     // &mut self = I will modify this
-        self.value += 1;
-    }
-
-    fn get_value(&self) -> i64 {  // &self = I only read this
-        self.value
-    }
-}
-
-fn main() {
-    let mut c = Counter::new();   // Must be `mut` to call increment()
-    c.increment();
-    println!("{}", c.get_value()); // 1
-}
-```
-
-> **Key difference**: In Rust, `&mut self` in the method signature tells you (and the
-> compiler) that `increment` modifies the counter. In Python, any method can mutate
-> anything — you have to read the code to know.
+Why not just use `mut`? Because a name that gets a second `let` can never change by accident in between.
+And since it is a new variable, it may even have another type. With `mut` you change the existing one, and its type must stay the same.
 
 ***
 
 ## Primitive Types Comparison
 
-```mermaid
-flowchart LR
-    subgraph Python ["Python Types"]
-        PI["int<br/>(arbitrary precision)"]
-        PF["float<br/>(64-bit only)"]
-        PB["bool"]
-        PS["str<br/>(Unicode)"]
-    end
-    subgraph Rust ["Rust Types"]
-        RI["i8 / i16 / i32 / i64 / i128<br/>u8 / u16 / u32 / u64 / u128"]
-        RF["f32 / f64"]
-        RB["bool"]
-        RS["String / &str"]
-    end
-    PI -->|"fixed-size"| RI
-    PF -->|"choose precision"| RF
-    PB -->|"same"| RB
-    PS -->|"owned vs borrowed"| RS
-    style Python fill:#ffeeba
-    style Rust fill:#d4edda
-```
+Python has one `int` and one `float`. Rust has several sizes of each, and most of the time you
+use `i32` and `f64`.
 
 ### Numeric Types
 
 | Python | Rust | Notes |
 |--------|------|-------|
-| `int` (arbitrary precision) | `i8`, `i16`, `i32`, `i64`, `i128`, `isize` | Rust integers have fixed size |
-| `int` (unsigned: no separate type) | `u8`, `u16`, `u32`, `u64`, `u128`, `usize` | Explicit unsigned types |
-| `float` (64-bit IEEE 754) | `f32`, `f64` | Python only has 64-bit float |
+| `int` (no limit) | `i8`, `i16`, `i32`, `i64`, `i128`, `isize` | Fixed size, can be negative |
+| `int` (no separate type) | `u8`, `u16`, `u32`, `u64`, `u128`, `usize` | Fixed size, **never** negative |
+| `float` (64-bit) | `f32`, `f64` | Python only has the 64-bit one |
 | `bool` | `bool` | Same concept, but not a number: `true + 1` does not compile |
-| `complex` | No built-in (use `num` crate) | Rare in systems code |
+
+The number in the name is the size in bits. A `u8` holds 0 to 255, a `u32` goes up to about 4 billion.
 
 ```python
-# Python — one integer type, arbitrary precision
-x = 42                     # int — can grow to any size
-y = 2.5                    # float — always 64-bit
+# Python — one integer type, as large as you like
+cups = 42                  # int
+rating = 4.5               # float — always 64-bit
 big = 2 ** 1000            # Still works — 302 digits
 ```
 
 ```rust
 // Rust — you choose the size, and the size is a hard limit
-let x: i32 = 42;           // 32-bit signed integer
-let y: f64 = 2.5;          // 64-bit float (Python's float equivalent)
+let cups: u32 = 42;              // 32 bits, never negative
+let rating: f64 = 4.5;           // 64 bits, like Python's float
 let big: i128 = 2_i128.pow(100); // No ** operator, use .pow(). 128 bits is the maximum
-// For arbitrary precision: use the `num-bigint` crate
 
-// Underscores for readability (like Python's 1_000_000):
-let million = 1_000_000;   // Same syntax as Python!
-
-// Type suffix syntax:
-let a = 42u8;              // u8
-let b = 2.5f32;            // f32
+let million = 1_000_000;         // Underscores for readability, as in Python
+let small = 42u8;                // The type can also stand behind the number
 ```
 
-> **Which one do I pick?** Start with `i32` for whole numbers and `f64` for decimals. Use `i64` for
-> large counts, ids and timestamps, `usize` for lengths and indices, and `u8` for raw bytes.
+> **Which one do I pick?** Start with `i32` for whole numbers and `f64` for decimals. Use `u32` if it can never
+> be negative, `i64` for large counts, ids and timestamps, and `usize` for lengths and positions in a list.
+> Money is best kept in whole cents, in an integer.
 
 ### Size Types (Important!)
 
-`usize` is an unsigned integer as wide as a pointer (64 bits on your laptop). Lengths and indices always use it.
+`usize` is an unsigned integer of 64 bits on your laptop. Lengths and positions always use it.
+In Python any `int` can be an index. In Rust the last line needs a conversion, because `till` is an `i32`:
 
 ```python
-# Python — len() returns int and indices are int, no distinction
-v = [10, 20, 30]
-i = 2
-item = v[i]
+# Python — len() returns an int, and an index is an int
+amounts = [450, 300, 250]
+till = 2
+amount = amounts[till]
 ```
 
 ```rust
-// Rust — .len() returns usize, and indices must be usize
-let v = vec![10, 20, 30];        // vec![] makes a list, see Ch. 9
-let length: usize = v.len();
+// Rust — .len() returns a usize, and an index must be a usize
+let amounts = vec![450, 300, 250];     // vec![] makes a list, see Ch. 9
+let length: usize = amounts.len();
 
-let i: i32 = 2;
-// let item = v[i];              // ❌ the type `[{integer}]` cannot be indexed by `i32`
-let item = v[i as usize];        // ✅ Explicit conversion, fine because we know i is not negative
+let till: i32 = 2;
+// let amount = amounts[till];         // ❌ the type `[{integer}]` cannot be indexed by `i32`
+let amount = amounts[till as usize];   // ✅ `as` converts a number to another number type
 ```
 
 If you only use a number as an index, make it a `usize` from the start and you need no conversion.
 
 ### Type Inference
 
+You rarely write the type of a variable. Rust works it out: whole numbers become `i32` and decimals `f64`,
+unless the code around them needs something else. But once the type is known, it is **fixed**:
+
 ```rust
-// Rust infers types but they're FIXED — not dynamic
-let x = 42;          // Compiler infers i32 (default integer type)
-let y = 2.5;         // Compiler infers f64 (default float type)
-let s = "hello";     // Compiler infers &str (string slice)
-let v = vec![1, 2];  // Compiler infers Vec<i32>
-
-// You can always be explicit:
-let x: i64 = 42;
-let y: f32 = 2.5;
-
-// Unlike Python, the type can NEVER change after inference:
-let mut x = 42;
-// x = "hello";      // ❌ Error: expected integer, found `&str`
-x = 43;              // ✅ Same type
+let mut amount = 450;   // an i32, although you did not write it
+amount = 300;           // ✅ Same type
+// amount = 4.5;        // ❌ Error: expected integer, found floating-point number
 ```
 
 ***
@@ -230,74 +159,35 @@ So when do you have to write the type yourself?
 | Local variables | Optional | Inferred, write it only if the compiler asks |
 | Function parameters and return values | Optional | **Required** |
 | Constants | Optional | **Required** |
-| Class / struct fields | Optional (needed in a `@dataclass`) | **Required** |
 
-### Python Type Hints (Optional, Not Enforced)
+Here is a function with types in both languages. Python runs all three calls, and only the last one fails.
+
 ```python
 # Python — type hints are not checked when the program runs
 def add(a: int, b: int) -> int:
     return a + b
 
-add(1, 2)         # ✅
-add("a", "b")     # 😬 Python doesn't care — returns "ab"
-add(1, "2")       # ❌ TypeError, but only once this line runs
-
-# Union types, Optional
-def find(key: str) -> int | None:
-    return 42 if key == "answer" else None
-
-# Generic types
-def first(items: list[int]) -> int | None:
-    return items[0] if items else None
-
-# Type aliases (Python 3.12+)
-type UserId = int
-type Scores = dict[str, list[int]]
+print(add(1, 2))         # ✅ 3
+print(add("a", "b"))     # 😬 Python doesn't care — prints "ab"
+print(add(1, "2"))       # ❌ TypeError, but only once this line runs
 ```
 
-A type checker finds both bad calls without running anything. Here is the start of what `uv run ty check` prints:
-
-```text
-error[invalid-argument-type]: Argument to function `add` is incorrect
- --> hints.py:6:5
-  |
-6 | add("a", "b")     # 😬 Python doesn't care — returns "ab"
-  |     ^^^ Expected `int`, found `Literal["a"]`
-```
-
-But this is a separate tool that you can skip or ignore. Python runs the file either way.
-
-### Rust Type Declarations (Required, Compiler-Enforced)
 ```rust
-use std::collections::HashMap; // Like Python's dict, but you import it
-
 // Rust — the compiler is also the type checker
 fn add(a: i32, b: i32) -> i32 {
-    a + b            // No semicolon: the last expression is the return value
+    a + b            // No semicolon: the last line is the return value
 }
-
-// Optional values use Option<T>, see Ch. 8 (`&` = just looking, see Ch. 6)
-fn find(key: &str) -> Option<i32> {
-    if key == "answer" { Some(42) } else { None }
-}
-
-// Generic types
-fn first(items: &[i32]) -> Option<i32> {
-    items.first().copied()   // copied(): the number itself, not a reference to it
-}
-
-// Type aliases
-type UserId = i64;
-type Scores = HashMap<String, Vec<i32>>;
 
 fn main() {
-    println!("{}", add(1, 2));               // 3
-    println!("{:?}", find("answer"));        // Some(42) — {:?} is like repr(), see Ch. 4
-    println!("{:?}", first(&[]));            // None
+    println!("{}", add(1, 2));   // 3 — {} is a gap, filled by the value after the comma
 }
 ```
 
-The bad call from the Python example never becomes a program:
+Read the first line of `add` from left to right: `fn` is `def`, the types stand behind each name, and `->` is
+the type of the result, as in Python.
+
+A type checker such as `ty` also finds the two bad calls in the Python version. But it is a separate tool that
+you can skip. In Rust, a bad call never becomes a program:
 
 ```rust,compile_fail,E0308
 fn add(a: i32, b: i32) -> i32 {
@@ -310,10 +200,7 @@ fn main() {
 ```
 
 > **Key insight**: In Python, type hints help your IDE and ty but don't affect runtime.
-> In Rust, types ARE the program — the compiler uses them to guarantee memory safety,
-> prevent data races, and eliminate null pointer errors.
->
-> 📌 **See also**: [Ch. 8 — Enums and Pattern Matching](ch08-enums-and-pattern-matching.md) shows how Rust's type system replaces Python's `Union` types and `isinstance()` checks.
+> In Rust, types ARE the program: if they don't fit, there is nothing to run.
 
 ***
 
@@ -323,6 +210,8 @@ Most mistakes you bring from Python are caught by the compiler. These three are 
 the code can compile and give a different number than you expect.
 
 ### 1. Overflow: Integers Have a Limit
+
+The same function twice, called with 255. Python gives 256, and Rust stops.
 
 ```python
 # Python — an int just grows
@@ -351,11 +240,13 @@ What happens depends on how you build:
 | `cargo run --release` | **Silently wraps around to `0`** |
 | `255u8 + 1` written directly | Compile error, the compiler can see it coming |
 
-If a number might get too large, say what should happen:
+If a number might get too large, say what should happen. Every number type has these three families of methods,
+also for subtracting (`saturating_sub`) and multiplying (`saturating_mul`). The first line below prints with `{:?}`, which works like Python's
+`repr()`: `checked_add` gives back a "maybe" value and not a plain number.
 
 ```rust
 let n: u8 = 255;
-println!("{:?}", n.checked_add(1));    // None — "it didn't fit", you decide what to do
+println!("{:?}", n.checked_add(1));    // None — "it didn't fit", you decide what to do (Ch. 8)
 println!("{}", n.saturating_add(1));   // 255 — stay at the maximum
 println!("{}", n.wrapping_add(1));     // 0 — wrap around on purpose
 ```
@@ -363,6 +254,8 @@ println!("{}", n.wrapping_add(1));     // 0 — wrap around on purpose
 The same goes for subtraction: with `usize`, `0 - 1` overflows too, because there are no negative values.
 
 ### 2. Division and Remainder
+
+Compare the results for `-7`: they differ.
 
 ```python
 # Python — / always gives a float, // rounds down
@@ -382,10 +275,13 @@ println!("{}", -7 % 2);                  // -1 ⚠️ not 1
 // println!("{}", 1 + 2.5);              // ❌ cannot add a float to an integer
 println!("{}", f64::from(1) + 2.5);      // 3.5 — convert first
 
-// Want Python's answers? With a positive divisor, these match:
+// Want Python's answers? These two methods match, if you divide by a positive number:
 println!("{}", (-7_i32).div_euclid(2));  // -4
 println!("{}", (-7_i32).rem_euclid(2));  // 1
 ```
+
+`f64::from(1)` is a function that belongs to the type `f64`. Rust writes `::` where Python writes a dot after a class or
+module name. The `_i32` only tells Rust which kind of 7 you mean.
 
 The negative `%` bites when you wrap an index, such as `(i - 1) % n` with `i = 0`. Python gives the last index.
 Rust gives `-1` for an `i32`, and for a `usize` the `i - 1` overflows before `%` even runs. Write `(i + n - 1) % n` instead.
@@ -424,15 +320,17 @@ println!("{}", u8::try_from(big).is_err());   // true — an error you can handl
 
 ## Practice
 
-Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
+**The nightly job.** The job can talk, so now it gets numbers: prices, cups, order counts and hours. Money is always in whole cents, such as 450 for 4.50 euro. A wrong number here is a wrong number on the owner's report, and Rust makes you think about exactly that.
+
+8 quick exercises, one to three minutes each. Start with the first: each one is a piece of [the same system](ch00-introduction.md#the-system-you-work-on).
 
 | Exercise | What you practise | Kind |
 |----------|-------------------|-------|
 | `ch03 1` | Two prices | predict |
-| `ch03 2` | Reuse a name | write |
-| `ch03 3` | Change the type | predict |
-| `ch03 4` | Percent done | fix |
-| `ch03 5` | Too loud | predict |
-| `ch03 6` | Never below zero | write |
-| `ch03 7` | Squeeze it in | predict |
-| `ch03 8` | Around the clock | write |
+| `ch03 2` | What an order costs | write |
+| `ch03 3` | Euros or cents? | predict |
+| `ch03 4` | How many failed? | fix |
+| `ch03 5` | A busy Saturday | predict |
+| `ch03 6` | Cups left | write |
+| `ch03 7` | Order 258 | predict |
+| `ch03 8` | Which hour was it? | write |

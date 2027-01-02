@@ -7,8 +7,13 @@
 
 ### Performance: Interpreted vs Compiled
 
-Python is famously slow for CPU-bound work. Rust provides C-level performance
-with a high-level feel. Both programs below do exactly the same work.
+This chapter is about why, not how: read it to decide whether Rust is worth your time.
+
+> **You cannot read the Rust in this chapter yet, and you do not need to.** Ignore the label "read this one" for now: read the
+> Python, then look only at the comments in the Rust. Everything else is explained from Ch. 2 on.
+
+Python is slow when it has to calculate a lot, because an interpreter works through your code while it runs.
+Rust is compiled first. Both programs below do the same work. Compare the running times, not the syntax.
 
 ```python
 # Python — one million calls, run by the interpreter
@@ -24,9 +29,11 @@ def fibonacci(n: int) -> int:
     return b
 
 start = time.perf_counter()
-results = [fibonacci(n % 30) for n in range(1_000_000)]
+total = 0
+for n in range(1_000_000):
+    total += fibonacci(n % 30)
 elapsed = time.perf_counter() - start
-print(f"Sum: {sum(results)}, elapsed: {elapsed:.4f}s")
+print(f"Sum: {total}, elapsed: {elapsed:.4f}s")
 ```
 
 ```rust
@@ -46,14 +53,16 @@ fn fibonacci(n: u64) -> u64 {
 
 fn main() {
     let start = Instant::now();
-    let results: Vec<u64> = (0..1_000_000).map(|n| fibonacci(n % 30)).collect();
+    let mut total = 0;
+    for n in 0..1_000_000 {
+        total += fibonacci(n % 30);
+    }
     let elapsed = start.elapsed();
-    let sum: u64 = results.iter().sum();
-    println!("Sum: {sum}, elapsed: {elapsed:.2?}");
+    println!("Sum: {total}, elapsed: {elapsed:.2?}");
 }
 ```
 
-> **Try it**: Run both and compare on your own machine. Use release mode for Rust
+> **Try it after Ch. 2**: Run both and compare on your own machine. Use release mode for Rust
 > (`cargo run --release`); a plain `cargo run` skips the optimizations.
 >
 > **Why the difference?** CPython checks types while the program runs, and works with
@@ -64,7 +73,8 @@ fn main() {
 
 CPython frees most objects through reference counting, but objects that point at each other
 need a second mechanism, the cycle collector, and you don't control when it runs. Rust has no
-collector: memory is freed at a point you can see in the code.
+collector: memory is freed at a point you can see in the code. In Python the two nodes below point at each other.
+In Rust the parent simply owns the child.
 
 ```python
 # Python — circular reference that ref counting alone can't free
@@ -190,6 +200,7 @@ fn main() {
 
 `None` can appear anywhere a value is expected. A type checker can warn you, but Python itself
 does nothing to prevent `AttributeError: 'NoneType' object has no attribute ...`.
+Look at the last lines of each: Python lets you forget the check, Rust does not.
 
 ```python
 # Python — None sneaks in unless you remember to check
@@ -246,7 +257,7 @@ fn main() {
 }
 ```
 
-> **Try it**: Remove the `//` from the last two lines and read what the compiler tells you.
+> **Try it after Ch. 2**: Remove the `//` from the last two lines and read what the compiler tells you.
 > It names the problem, the line, and often the fix.
 
 ### 3. The GIL: Python's Concurrency Ceiling
@@ -255,6 +266,8 @@ Python's Global Interpreter Lock means threads don't run Python code in parallel
 Threads still help with I/O-bound work, but CPU-bound work needs separate processes or interpreters
 (which mostly copy data between them) or C extensions. To be precise: the default build of Python
 still has a GIL; a separate [free-threaded build](https://docs.python.org/3/howto/free-threading-python.html) removes it.
+
+Both programs start four threads. Only the Rust ones run at the same time.
 
 ```python
 # Python — threads DON'T speed up CPU work because of the GIL (default build)
@@ -303,24 +316,14 @@ fn main() {
 }
 ```
 
-> **With Rayon** (Rust's parallel iterator library), parallelism is even simpler:
-> ```rust
-> use rayon::prelude::*;
-> # fn cpu_work(n: u64) -> u64 { (0..n).map(|i| i * i).sum() }
-> # fn main() {
-> let inputs = vec![3_000_000; 4];
-> let results: Vec<u64> = inputs.par_iter().map(|&n| cpu_work(n)).collect();
-> # assert_eq!(results.len(), 4);
-> # }
-> ```
-
 ### 4. Deployment and Distribution Pain
 
 Python deployment has many moving parts: virtual environments, system Python conflicts,
 C extension wheels, and Docker images that carry a full Python runtime.
 Tools like `uv` make this much easier, but the target machine still needs Python and your packages.
+These two blocks are checklists, not code to run.
 
-```python
+```text
 # Python deployment checklist:
 # 1. Which Python version? 3.12? 3.13? 3.14? 3.15?
 # 2. Virtual environment and lock file: uv, poetry, pip + venv?
@@ -336,7 +339,7 @@ Tools like `uv` make this much easier, but the target machine still needs Python
 # CMD ["uv", "run", "--no-sync", "app.py"]
 ```
 
-```rust
+```text
 // Rust deployment checklist:
 // 1. cargo build --release → one binary, no Rust needed on the target machine
 // 2. Build for the same operating system and CPU as the target
