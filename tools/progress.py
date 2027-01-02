@@ -138,7 +138,7 @@ def write() -> str:
         "## All chapters", "", "| Chapter | Read | Exercises |", "|---------|------|-----------|",
     ]
     for c in data["chapters"]:
-        marks = " ".join(f"{x['name'].split()[-1]}{ICONS[x['state']]}" for x in c["exercises"])
+        marks = " ".join(f"{x['name'].removeprefix(c['name']).strip()}{ICONS[x['state']]}" for x in c["exercises"])
         lines.append(f"| {c['title']} | {'✅ ' + c['read'] if c['read'] else '⬜'} | {marks or '–'} |")
     notes = PAGE.read_text().partition(NOTES)[2] if PAGE.exists() else "\n"
     text = "\n".join(lines) + "\n" + NOTES + notes
