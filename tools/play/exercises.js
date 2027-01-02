@@ -246,7 +246,7 @@
     // A tick behind every finished exercise in the plan
     if (!document.querySelector('.play-exercise')) {
         document.querySelectorAll('main li > a').forEach(a => {
-            const hit = a.getAttribute('href').match(/^([a-z-]+)\.html#(ex\d\d)$/);
+            const hit = a.getAttribute('href').replace(/^\/quick\/(ch\d\d)\.html#(\d)$/, '$1.html#ex0$2').match(/^([a-z-]+|ch\d\d)\.html#(ex\d\d)$/);
             if (hit && isDone(hit[1], hit[2])) a.before('✅ ');
         });
     }

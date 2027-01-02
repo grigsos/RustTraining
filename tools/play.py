@@ -13,7 +13,7 @@ The time shown is the example's own: it starts when your code starts, not when y
 Compiling, starting Python and the scan macOS does on every new program are left out.
 
 This program runs code, so it is careful about who may ask:
-it listens on this computer only, and /run and /exercise need a secret that only the served pages contain.
+it listens on this computer only, and /run, /exercise and /quick need a secret that only the served pages contain.
 """
 
 import argparse
@@ -36,6 +36,7 @@ from typing import NamedTuple
 
 import build_exercises
 import mistakes
+import quick
 
 REPO = Path(__file__).resolve().parent.parent
 BOOK = REPO / "site" / "python-book-2026"
@@ -237,6 +238,52 @@ def check(topic: str, name: str, source: str, folder: str) -> dict[str, object]:
     return {"state": "tests", "tests": results, "nudge": mistakes.explain_tests(results), "out": "" if results else ran.out[-3000:]}
 
 
+def quick_exercise(ask: dict[str, object]) -> dict[str, object]:
+    """Opens, saves or checks a quick exercise. Your code and a small log stay in exercises/my-answers, which git ignores."""
+    chapter, do = str(ask["chapter"]), ask["do"]
+    if chapter not in quick.chapters():
+        raise ValueError(chapter)
+    exercises = quick.load(chapter)
+    mine = EXERCISES / "my-answers"
+    if do == "open":
+        book = build_exercises.plan()
+        at = next(i for i, c in enumerate(book) if c.number == int(chapter[2:]))
+        after = book[at + 1] if at + 1 < len(book) else None
+        shown = []
+        for number, e in enumerate(exercises, 1):
+            file = mine / f"{chapter}-{number}.rs"
+            start = e.get("start") or e["code"]
+            code = file.read_text() if e["kind"] != "predict" and file.exists() else start
+            shown.append({k: e.get(k) for k in ("title", "kind", "task", "options", "hint", "rule")} | {"start": start, "code": code})
+        return {
+            "number": book[at].number, "title": book[at].title, "file": book[at].file[:-3] + ".html", "exercises": shown,
+            "next": {"number": after.number, "file": after.file[:-3] + ".html"} if after else None,
+        }
+    number = int(str(ask["number"]))
+    if not 1 <= number <= len(exercises):
+        raise ValueError(number)
+    e = exercises[number - 1]
+    mine.mkdir(exist_ok=True)
+    result: dict[str, object] = {}
+    if "code" in ask and e["kind"] != "predict":
+        (mine / f"{chapter}-{number}.rs").write_text(str(ask["code"]))
+    if do == "save":
+        return result
+    if do == "check":
+        with Handler.one_at_a_time:
+            result = quick.predict(e, int(str(ask["choice"]))) if e["kind"] == "predict" else quick.check(e, str(ask["code"]))
+    elif do == "answer":
+        result = {"code": e["answer"]}
+    elif do != "log":
+        raise ValueError(do)
+    note = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "exercise": f"{chapter} {number}", "did": ask.get("what", do)}
+    if do == "check":
+        note |= {"result": result["state"], "title": result.get("title", ""), "code": ask.get("code", ask.get("choice"))}
+    with (mine / "log.jsonl").open("a") as log:
+        log.write(json.dumps(note) + "\n")
+    return result
+
+
 class Handler(SimpleHTTPRequestHandler):
     crates: Crates
     python: str
@@ -259,10 +306,17 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._is_own():
             return self.send_error(403)
-        if self.path.split("?")[0] in ("/play.js", "/play.css", "/exercises.js"):
+        if self.path.split("?")[0] in ("/play.js", "/play.css", "/exercises.js", "/quick.js", "/quick.css"):
             name = self.path.split("?")[0].lstrip("/")
             kind = "text/javascript" if name.endswith(".js") else "text/css"
             return self._send((ASSETS / name).read_bytes(), kind)
+        if found := re.fullmatch(r"/quick/(ch\d\d)\.html", self.path.split("?")[0]):
+            if found[1] not in quick.chapters():
+                return self.send_error(404)
+            scripts = [next(build_exercises.OUT.glob(f"{name}-*.js")).name for name in ("ace", "mode-rust", "theme-dawn", "theme-tomorrow_night")]
+            page = (ASSETS / "quick.html").read_text(encoding="utf-8")
+            page = page.replace("ACE", f'<meta name="play-token" content="{TOKEN}">' + "".join(f'<script src="/exercises/{s}"></script>' for s in scripts))
+            return self._send(page.encode(), "text/html; charset=utf-8")
         file = Path(self.translate_path(self.path))
         if file.is_dir():
             file /= "index.html"
@@ -281,7 +335,7 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin", "").removeprefix("http://")
         token = self.headers.get("X-Play-Token", "")
         if (
-            self.path not in ("/run", "/exercise")
+            self.path not in ("/run", "/exercise", "/quick")
             or not self._is_own()
             or origin not in self.own_hosts
             or not hmac.compare_digest(token.encode(), TOKEN.encode())
@@ -295,8 +349,10 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/exercise":
                 with tempfile.TemporaryDirectory(prefix="book-", ignore_cleanup_errors=True) as folder:
                     return self._send(json.dumps(exercise(ask, folder)).encode(), "application/json")
+            if self.path == "/quick":
+                return self._send(json.dumps(quick_exercise(ask)).encode(), "application/json")
             language, code = ask["language"], str(ask["code"])
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, IndexError):
             return self.send_error(400)
         with self.one_at_a_time, tempfile.TemporaryDirectory(prefix="book-", ignore_cleanup_errors=True) as folder:
             if language == "python":

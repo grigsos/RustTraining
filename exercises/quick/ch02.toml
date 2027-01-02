@@ -1,0 +1,87 @@
+[[exercise]]
+title = "Say hello"
+kind = "write"
+task = "Make the program print `Hello, Rust!`"
+start = '''
+fn main() {
+    
+}
+'''
+answer = '''
+fn main() {
+    println!("Hello, Rust!");
+}
+'''
+prints = "Hello, Rust!"
+hint = "What does the book's first program use to print, and which extra character is in its name?"
+rule = "Printing is done by `println!`. The `!` means it is a macro. Text goes in double quotes."
+errors = [
+  { error = "E0423", needs = '\bprint\s*\(', code = 'fn main() { print("Hello, Rust!"); }', hint = "`print` is Python's name for it. In Rust you want `println`, plus the character that marks a macro." },
+]
+
+[[exercise]]
+title = "A missing character"
+kind = "fix"
+task = "This does not compile. Add one character."
+start = '''
+fn main() {
+    println!("Ready")
+    println!("Go");
+}
+'''
+answer = '''
+fn main() {
+    println!("Ready");
+    println!("Go");
+}
+'''
+prints = """Ready
+Go"""
+hint = "In Python a new line ends a statement. What ends it in Rust?"
+rule = "Line breaks mean nothing to Rust. A `;` ends a statement."
+
+[[exercise]]
+title = "Let it change"
+kind = "fix"
+task = "Make this print `lives: 2`. Add one word."
+start = '''
+fn main() {
+    let lives = 3;
+    lives -= 1;
+    println!("lives: {lives}");
+}
+'''
+answer = '''
+fn main() {
+    let mut lives = 3;
+    lives -= 1;
+    println!("lives: {lives}");
+}
+'''
+prints = "lives: 2"
+keep = ["lives -= 1;"]
+hint = "In Python every variable can change. What does Rust want you to say first?"
+rule = "A variable is fixed unless you mark it as mutable, where you create it."
+
+[[exercise]]
+title = "When do you find out?"
+kind = "predict"
+task = "The mistake is on the third line of `main`. What do you see when you run this?"
+code = '''
+fn main() {
+    println!("start");
+    let level = 1;
+    level = 2;
+    println!("level {level}");
+}
+'''
+options = ["`start`, then an error", "only an error", "`start` and `level 2`"]
+correct = 1
+outcome = "error"
+whys = [
+  "That is how Python works: it runs until it reaches the mistake. Rust checks the whole program first, so nothing runs.",
+  "Right. The compiler checks everything before anything runs, so not even `start` is printed.",
+  "`level` is not `mut`, so it cannot get a new value, and the program does not compile.",
+]
+hint = "Does Rust start running before it has checked the whole file?"
+rule = "First the compiler checks the whole program. Only if it finds no errors is there something to run."

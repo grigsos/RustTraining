@@ -394,10 +394,8 @@ println!("{p:?}");                     // Same, with inline syntax
 
 ## Practice
 
-Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch04` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
 
-| Exercise | What you practise | Level |
+| Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `types-and-strings 3` | `String` and `&str` | easy |
-| `types-and-strings 4` | Chars and bytes | medium |
-| `types-and-strings 5` | Formatting | medium |
+| `ch04 1` | Who owns the text? | fix |

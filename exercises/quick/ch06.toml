@@ -1,0 +1,274 @@
+[[exercise]]
+title = "Two names, one list"
+kind = "predict"
+task = "In Python this prints the list twice. What happens in Rust?"
+code = '''
+fn main() {
+    let mine = vec![1, 2, 3];
+    let yours = mine;
+    println!("{yours:?}");
+    println!("{mine:?}");
+}
+'''
+options = ["It prints the list twice", "It does not compile", "It prints `[1, 2, 3]`, then `[]`"]
+correct = 1
+outcome = "error"
+whys = [
+  "Python lets two names share one list. In Rust a value has exactly one owner.",
+  "Right. `let yours = mine;` moves the list to `yours`, and `mine` can no longer be used.",
+  "`mine` is not empty after the move. It cannot be used at all, and the compiler checks that.",
+]
+hint = "After the second line, who owns the list?"
+rule = "Assigning a list moves it to the new name. The old name can no longer be used."
+
+[[exercise]]
+title = "The same with a number"
+kind = "predict"
+task = "Only the value is different now. What happens?"
+code = '''
+fn main() {
+    let mine = 7;
+    let yours = mine;
+    println!("{yours} {mine}");
+}
+'''
+options = ["It prints `7 7`", "It does not compile"]
+correct = 0
+outcome = "prints"
+whys = [
+  "Right. Small, simple values such as numbers and `bool` are copied, so both names have their own 7.",
+  "That was the list. A number is `Copy`: it is copied, not moved.",
+]
+hint = "Is a number moved like a list, or is it simply copied?"
+rule = "Numbers, `bool` and `char` are `Copy`. Lists and `String`s are moved."
+
+[[exercise]]
+title = "Lend it"
+kind = "fix"
+task = "`total` takes the list away, so `main` cannot print it any more. Lend the list instead. Change the signature and the call."
+start = '''
+fn total(scores: Vec<i32>) -> i32 {
+    scores.iter().sum()
+}
+
+fn main() {
+    let scores = vec![90, 72, 85];
+    let sum = total(scores);
+    println!("{scores:?} add up to {sum}");
+}
+'''
+answer = '''
+fn total(scores: &[i32]) -> i32 {
+    scores.iter().sum()
+}
+
+fn main() {
+    let scores = vec![90, 72, 85];
+    let sum = total(&scores);
+    println!("{scores:?} add up to {sum}");
+}
+'''
+prints = "[90, 72, 85] add up to 247"
+keep = ['println!("{scores:?} add up to {sum}");']
+hint = "`total` only reads the numbers. Does it need to own the list for that?"
+rule = "`&` lends a value without giving it away. You write it twice: in the signature and in the call."
+errors = [
+  { error = "E0308", needs = 'scores:\s*&mut', code = 'fn total(scores: &mut Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(&scores); println!("{scores:?} add up to {sum}"); }', hint = "`&mut` asks for permission to change the list. `total` only reads it." },
+  { error = "E0308", code = 'fn total(scores: &[i32]) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(scores); println!("{scores:?} add up to {sum}"); }', needs = 'scores:\s*&[\s\S]*total\(scores\)', hint = "The signature is right: it asks for a loan. The call still gives the whole list away." },
+  { error = "E0308", code = 'fn total(scores: Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(&scores); println!("{scores:?} add up to {sum}"); }', needs = 'scores:\s*Vec[\s\S]*total\(&', hint = "The call lends the list now, but the signature still asks to own it." },
+]
+notes = [
+  { has = 'clone\(\)', code = 'fn total(scores: Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(scores.clone()); println!("{scores:?} add up to {sum}"); }', say = "This works, but it copies the whole list only to read it. Now lend it with `&`." },
+  { has = '&\s*Vec<', code = 'fn total(scores: &Vec<i32>) -> i32 { scores.iter().sum() } fn main() { let scores = vec![90, 72, 85]; let sum = total(&scores); println!("{scores:?} add up to {sum}"); }', say = "Right. `&[i32]` is the usual way to write it, because it accepts arrays and parts of a list too." },
+]
+
+[[exercise]]
+title = "Just looking"
+kind = "write"
+task = "Count how many scores are `limit` or higher. `scores` is only lent to you."
+start = '''
+fn count_passes(scores: &[i32], limit: i32) -> usize {
+    let mut count = 0;
+    for score in scores {
+        
+    }
+    count
+}
+'''
+answer = '''
+fn count_passes(scores: &[i32], limit: i32) -> usize {
+    let mut count = 0;
+    for score in scores {
+        if *score >= limit {
+            count += 1;
+        }
+    }
+    count
+}
+'''
+input = "(Vec<i32>, i32)"
+names = ["scores", "limit"]
+call = "count_passes(&i.0, i.1)"
+random = "(r.list(8, 0, 20), r.i32(0, 20))"
+also = "(vec![], 5), (vec![5], 5), (vec![4, 5, 6], 5)"
+hint = "The list is lent, so each `score` is a reference to a number. How do you get at the number itself?"
+rule = "`*score` is the number behind the reference. A comparison needs the same type on both sides."
+wrong = [
+  { code = "fn count_passes(scores: &[i32], limit: i32) -> usize { let mut count = 0; for score in scores { if *score > limit { count += 1; } } count }", hint = "A score of exactly `limit` counts too." },
+]
+errors = [
+  { error = "E0308", needs = 'count\s*\+=\s*\*?score', code = "fn count_passes(scores: &[i32], limit: i32) -> usize { let mut count = 0; for score in scores { if *score >= limit { count += *score; } } count }", hint = "Your comparison is fine. But you add the score itself, and the task asks how many there are." },
+  { error = "E0308", code = "fn count_passes(scores: &[i32], limit: i32) -> usize { let mut count = 0; for score in scores { if score >= limit { count += 1; } } count }", hint = "You compare a reference with a number. Which sign gets you the number behind a reference?" },
+]
+
+[[exercise]]
+title = "Change it for me"
+kind = "write"
+task = "Add `bonus` to every score in the caller's list. Nothing is returned."
+start = '''
+fn add_bonus(scores: &mut [i32], bonus: i32) {
+    for score in scores {
+        
+    }
+}
+'''
+answer = '''
+fn add_bonus(scores: &mut [i32], bonus: i32) {
+    for score in scores {
+        *score += bonus;
+    }
+}
+'''
+input = "(Vec<i32>, i32)"
+names = ["scores", "bonus"]
+call = "{ let mut list = i.0; add_bonus(&mut list, i.1); list }"
+random = "(r.list(6, 0, 100), r.i32(-10, 10))"
+also = "(vec![], 5), (vec![70, 80], 5)"
+hint = "`score` is a reference into the list. Do you want to change the reference, or the number it points to?"
+rule = "`*` reaches the value behind a reference. `&mut` allows you to change it."
+wrong = [
+  { code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { *score + bonus; } }", hint = "You calculate the new score, but nothing puts it back into the list." },
+  { code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { *score = bonus; } }", hint = "You replace the score by the bonus. It should be added to it." },
+]
+errors = [
+  { error = "E0368", code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { score += bonus; } }", hint = "You try to change the reference itself. One character in front of `score` gets you to the number." },
+  { error = "E0308", code = "fn add_bonus(scores: &mut [i32], bonus: i32) { for score in scores { score = *score + bonus; } }", hint = "On the left side you still have the reference. It needs the same sign as on the right." },
+]
+
+[[exercise]]
+title = "Ask for the change"
+kind = "fix"
+task = "`add_late` adds a score to the caller's list. The function is right, but `main` does not compile. Repair `main`."
+start = '''
+fn add_late(scores: &mut Vec<i32>) {
+    scores.push(100);
+}
+
+fn main() {
+    let scores = vec![70, 80];
+    add_late(&scores);
+    println!("{scores:?}");
+}
+'''
+answer = '''
+fn add_late(scores: &mut Vec<i32>) {
+    scores.push(100);
+}
+
+fn main() {
+    let mut scores = vec![70, 80];
+    add_late(&mut scores);
+    println!("{scores:?}");
+}
+'''
+prints = "[70, 80, 100]"
+keep = ["fn add_late(scores: &mut Vec<i32>) {", "scores.push(100);", 'println!("{scores:?}");']
+hint = "The function wants to change the list. Does the call allow that, and may the list change at all?"
+rule = "Permission to change is written in three places: the signature, the call, and where the variable is created."
+errors = [
+  { error = "E0596", code = 'fn add_late(scores: &mut Vec<i32>) { scores.push(100); } fn main() { let scores = vec![70, 80]; add_late(&mut scores); println!("{scores:?}"); }', hint = "The call is right now. But `scores` itself was created as a variable that never changes." },
+  { error = "E0308", code = 'fn add_late(scores: &mut Vec<i32>) { scores.push(100); } fn main() { let mut scores = vec![70, 80]; add_late(&scores); println!("{scores:?}"); }', needs = 'add_late\(&scores', hint = "The call lends the list for reading only. The signature asks for a loan that allows changes." },
+]
+
+[[exercise]]
+title = "Still reading?"
+kind = "predict"
+task = "`look` reads the list, and then the list changes. What happens?"
+code = '''
+fn main() {
+    let mut data = vec![1, 2];
+    let look = &data;
+    println!("{look:?}");
+    data.push(3);
+    println!("{data:?}");
+}
+'''
+options = ["It does not compile: `data` is lent to `look`", "It prints `[1, 2]`, then `[1, 2, 3]`"]
+correct = 1
+outcome = "prints"
+whys = [
+  "It would be, if `look` were used once more after the `push`. But its last use is the line before.",
+  "Right. A loan ends at its last use, not at the closing brace. After that, `data` may change again.",
+]
+hint = "On which line is `look` used for the last time?"
+rule = "A reference counts only until the last line that uses it."
+
+[[exercise]]
+title = "Look first, change later"
+kind = "fix"
+task = "Make this print `Ada, 3 names`. Do not change the `println!` line."
+start = '''
+fn main() {
+    let mut names = vec![String::from("Ada"), String::from("Bo")];
+    let first = &names[0];
+    names.push(String::from("Cleo"));
+    println!("{first}, {} names", names.len());
+}
+'''
+answer = '''
+fn main() {
+    let mut names = vec![String::from("Ada"), String::from("Bo")];
+    names.push(String::from("Cleo"));
+    let first = &names[0];
+    println!("{first}, {} names", names.len());
+}
+'''
+prints = "Ada, 3 names"
+keep = ['println!("{first}, {} names", names.len());']
+hint = "`first` looks into the list while `push` changes it. Does `first` have to look that early?"
+rule = "Many readers or one writer, never both at once. Change the order of the lines, or take your own copy."
+errors = [
+  { error = "E0507", code = 'fn main() { let mut names = vec![String::from("Ada"), String::from("Bo")]; let first = names[0]; names.push(String::from("Cleo")); println!("{first}, {} names", names.len()); }', hint = "Without `&` you take the text out of the list, and that would leave a hole. Look at it, or copy it." },
+]
+notes = [
+  { has = 'clone\(\)', code = 'fn main() { let mut names = vec![String::from("Ada"), String::from("Bo")]; let first = names[0].clone(); names.push(String::from("Cleo")); println!("{first}, {} names", names.len()); }', say = "Right, and sometimes you need the copy. Here you can do without it: change the order of two lines." },
+]
+
+[[exercise]]
+title = "Where does it come from?"
+kind = "fix"
+task = "The result borrows from `a` or from `b`, and the compiler cannot tell which. Link them with the name `'a`, as the book does with `longest`."
+start = '''
+fn longer(a: &str, b: &str) -> &str {
+    if a.len() > b.len() { a } else { b }
+}
+'''
+answer = '''
+fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
+    if a.len() > b.len() { a } else { b }
+}
+'''
+input = "(String, String)"
+names = ["a", "b"]
+call = "longer(&i.0, &i.1).to_string()"
+random = "(r.word(), r.word())"
+keep = ["if a.len() > b.len() { a } else { b }"]
+also = "(String::from(\"long\"), String::from(\"no\")), (String::new(), String::new())"
+hint = "How many places need the name? Count the references, and remember to introduce the name first."
+rule = "You introduce the name once, in `<'a>` after the function's name, and then put it behind every `&` that belongs together."
+errors = [
+  { error = "E0106", needs = "<'a>", code = "fn longer<'a>(a: &'a str, b: &'a str) -> &str { if a.len() > b.len() { a } else { b } }", hint = "The name is introduced. One reference in the first line still does not carry it." },
+  { error = "E0106", code = "fn longer(a: &str, b: &str) -> &str { if a.len() > b.len() { a } else { b } }", hint = "The compiler asks where the result comes from. Which two inputs could it be?" },
+  { error = "E0261", code = "fn longer(a: &'a str, b: &'a str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "You use the name `'a`, but you have not introduced it. That happens right after `longer`." },
+  { error = "E0621", code = "fn longer<'a>(a: &'a str, b: &str) -> &'a str { if a.len() > b.len() { a } else { b } }", hint = "You linked only one of the two inputs, but the result can come from either." },
+]

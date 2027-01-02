@@ -25,7 +25,7 @@ systems language with compile-time memory safety.
 
 **How to use the exercises:**
 - Almost every chapter ends with a **Practice** list. Do those exercises right away, while the chapter is fresh. You can solve them with what you have read so far, plus the short lesson on the exercise page
-- Run `uv run tools/play.py` in the repository's main folder and click an exercise: you get an editor, a **Check** button and hints that fit your mistake. In a terminal, `./ex ch06` in the `exercises` folder checks the exercises of Ch. 6
+- Run `uv run tools/play.py` in the repository's main folder and click an exercise: you get an editor, a **Check** button and hints that fit your mistake. From Ch. 7 on you can also work in a terminal: `./ex ch08` in the `exercises` folder checks the exercises of Ch. 8
 - **Always try the exercise before opening the answer.** Struggling with the borrow checker is part of learning — the compiler's error messages are your teacher
 - If you're stuck for more than 15 minutes, open the hints one by one, then the answer. Study it, then close it and try again from scratch
 - Ch. 18 and 19 also have an exercise in the chapter itself, for async and PyO3

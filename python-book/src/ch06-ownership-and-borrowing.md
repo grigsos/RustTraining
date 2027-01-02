@@ -202,6 +202,9 @@ println!("{}", average(&scores));  // 82 — lent, not given away
 println!("{scores:?}");            // ✅ [90, 72, 84] — still ours
 ```
 
+Comparing is stricter than adding: inside that loop you would write `*score >= 50`, because both sides
+must have the same type. `*score` is the number behind the reference.
+
 ### When Python's Sharing Model Causes Bugs
 
 ```python
@@ -567,11 +570,16 @@ Sometimes one owner is not enough, and [Ch. 15](ch15-lifetimes-and-smart-pointer
 
 ## Practice
 
-Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch06` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
 
-| Exercise | What you practise | Level |
+| Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `ownership 1` | Moves and `clone` | gentle |
-| `ownership 2` | Borrowing with `&` | gentle |
-| `ownership 3` | `&mut`, E0502 and E0499 | medium |
-| `ownership 4` | Returning references | medium |
+| `ch06 1` | Two names, one list | predict |
+| `ch06 2` | The same with a number | predict |
+| `ch06 3` | Lend it | fix |
+| `ch06 4` | Just looking | write |
+| `ch06 5` | Change it for me | write |
+| `ch06 6` | Ask for the change | fix |
+| `ch06 7` | Still reading? | predict |
+| `ch06 8` | Look first, change later | fix |
+| `ch06 9` | Where does it come from? | fix |

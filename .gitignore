@@ -11,3 +11,6 @@ target/
 
 # Python
 __pycache__/
+
+# Your own answers to the quick exercises, and a log of your attempts
+exercises/my-answers/

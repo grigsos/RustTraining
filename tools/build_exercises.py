@@ -15,15 +15,17 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
+import quick
+
 REPO = Path(__file__).resolve().parent.parent
 TOPICS = REPO / "exercises" / "topics"
 OUT = REPO / "site" / "exercises"
 PLAN = REPO / "exercises" / "PLAN.txt"
 BOOK = REPO / "python-book" / "src"
 ORDER = [
-    "basics", "types-and-strings", "control-flow", "ownership", "collections", "enums", "error-handling", "modules",
+    "collections", "enums", "error-handling", "modules",
     "traits-and-generics", "conversions", "closures-and-iterators", "unsafe-and-testing", "concurrency",
-    "python-patterns", "idioms", "capstone",
+    "ownership", "python-patterns", "idioms", "capstone",
 ]
 BOOK_TOML = """[book]
 title = "Rust exercises for Python Programmers"
@@ -70,6 +72,8 @@ class Exercise(NamedTuple):
 
     @property
     def link(self) -> str:
+        if self.topic.startswith("ch"):  # a quick exercise
+            return f"/quick/{self.topic}.html#{self.number}"
         return f"{self.topic}.md#ex{self.number:02}"
 
 
@@ -90,6 +94,8 @@ def plan() -> list[Chapter]:
         for row in re.finditer(r"^\|\s*\D*?0(\d)\D*?\|(.*)\|(.*)\|$", table, re.MULTILINE):
             about[topic, int(row[1])] = Exercise(topic, int(row[1]), row[2].strip(), row[3].strip())
     todo: dict[int, list[Exercise]] = {}
+    for chapter in quick.chapters():
+        todo[int(chapter[2:])] = [Exercise(chapter, n, e["title"], e["kind"]) for n, e in enumerate(quick.load(chapter), 1)]
     for line in PLAN.read_text().splitlines():
         if line and not line.startswith("#"):
             chapter, topic, *numbers = line.split()
@@ -113,12 +119,19 @@ def plan() -> list[Chapter]:
 
 def practice(chapter: Chapter, chapters: list[Chapter]) -> str:
     """The last section of a chapter."""
+    if chapter.exercises[0].topic.startswith("ch"):
+        how = ("Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with "
+               "`uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).")
+        kind = "Kind"
+    else:
+        how = ("Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, "
+               f"or check yourself with `./ex ch{chapter.number:02}` in the `exercises` folder "
+               "([how it works](ch00-introduction.md#how-to-use-this-book)).")
+        kind = "Level"
     lines = [
         "***", "", "## Practice", "",
-        ("Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, "
-         f"or check yourself with `./ex ch{chapter.number:02}` in the `exercises` folder "
-         "([how it works](ch00-introduction.md#how-to-use-this-book))."), "",
-        "| Exercise | What you practise | Level |", "|----------|-------------------|-------|",
+        how, "",
+        f"| Exercise | What you practise | {kind} |", "|----------|-------------------|-------|",
         *(f"| `{e.topic} {e.number}` | {e.about} | {e.level} |" for e in chapter.exercises), "",
     ]
     if chapter.ends_part:
@@ -133,6 +146,9 @@ def readme_table(chapters: list[Chapter]) -> str:
     lines = ["| After chapter | Do |", "|---------------|----|"]
     for c in chapters:
         if c.exercises:
+            if c.exercises[0].topic.startswith("ch"):
+                lines.append(f"| {c.number}. {c.title} | {len(c.exercises)} quick ones, in the browser |")
+                continue
             topics: dict[str, list[str]] = {}
             for e in c.exercises:
                 topics.setdefault(e.topic, []).append(str(e.number))

@@ -424,11 +424,15 @@ println!("{}", u8::try_from(big).is_err());   // true — an error you can handl
 
 ## Practice
 
-Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch03` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
 
-| Exercise | What you practise | Level |
+| Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `basics 2` | `let`, `mut`, shadowing | gentle |
-| `basics 3` | Integers and floats | easy |
-| `types-and-strings 1` | Numbers and casts | gentle |
-| `types-and-strings 2` | Overflow helpers | gentle |
+| `ch03 1` | Two prices | predict |
+| `ch03 2` | Reuse a name | write |
+| `ch03 3` | Change the type | predict |
+| `ch03 4` | Percent done | fix |
+| `ch03 5` | Too loud | predict |
+| `ch03 6` | Never below zero | write |
+| `ch03 7` | Squeeze it in | predict |
+| `ch03 8` | Around the clock | write |

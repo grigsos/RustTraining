@@ -1,0 +1,35 @@
+[[exercise]]
+title = "Who owns the text?"
+kind = "fix"
+task = "`greet` only reads the name. Change one type in its first line, so that both calls work."
+start = '''
+fn greet(name: String) -> String {
+    format!("Hello, {name}!")
+}
+
+fn main() {
+    let owned = String::from("Grace");
+    println!("{}", greet("Ada"));
+    println!("{}", greet(&owned));
+}
+'''
+answer = '''
+fn greet(name: &str) -> String {
+    format!("Hello, {name}!")
+}
+
+fn main() {
+    let owned = String::from("Grace");
+    println!("{}", greet("Ada"));
+    println!("{}", greet(&owned));
+}
+'''
+prints = """Hello, Ada!
+Hello, Grace!"""
+keep = ['greet("Ada")', "greet(&owned)"]
+hint = "Does `greet` need to own the text, or only to look at it?"
+rule = "A `String` owns its text. A `&str` only looks at text that something else owns, so it fits both a literal and a lent `String`."
+errors = [
+  { error = "E0308", needs = '->\s*&', code = 'fn greet(name: &str) -> &str { format!("Hello, {name}!") } fn main() { let owned = String::from("Grace"); println!("{}", greet("Ada")); println!("{}", greet(&owned)); }', hint = "`format!` builds a new `String`, so the result type was right. Only the type of `name` has to change." },
+  { error = "E0308", code = 'fn greet(name: &String) -> String { format!("Hello, {name}!") } fn main() { let owned = String::from("Grace"); println!("{}", greet("Ada")); println!("{}", greet(&owned)); }', needs = 'name:\s*&String', hint = "Almost: `&String` can look at a `String`, but not at a literal like `\"Ada\"`. There is a type for \"any text, just looking\"." },
+]

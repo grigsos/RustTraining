@@ -125,10 +125,10 @@
     pairs.forEach(([p, r]) => pair(ready.get(p), ready.get(r)));
     // The Practice list at the end of a chapter: links, and a tick when done
     document.querySelectorAll('main td:first-child > code').forEach(code => {
-        const hit = code.textContent.match(/^([a-z-]+) (\d)$/);
+        const hit = code.textContent.match(/^([a-z-]+|ch\d\d) (\d)$/);
         if (!hit || !document.getElementById('practice')) return;
         const link = el('a', '');
-        link.href = `/exercises/${hit[1]}.html#ex0${hit[2]}`;
+        link.href = hit[1].startsWith('ch') ? `/quick/${hit[1]}.html#${hit[2]}` : `/exercises/${hit[1]}.html#ex0${hit[2]}`;
         code.replaceWith(link);
         link.append(code);
         try { if (localStorage.getItem(`ex-done-${hit[1]}-ex0${hit[2]}`) === '1') link.before('✅ '); } catch { /* private window */ }

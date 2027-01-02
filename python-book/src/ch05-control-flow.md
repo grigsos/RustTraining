@@ -55,6 +55,16 @@ let name = "";
 if !name.is_empty() { }    // ✅ Explicit check
 ```
 
+Python's `and`, `or` and `not` are written `&&`, `||` and `!`:
+
+```rust
+let age = 70;
+let student = false;
+if student || age >= 65 {
+    println!("reduced price");
+}
+```
+
 ***
 
 ## Expression Blocks
@@ -357,16 +367,17 @@ let (lo, hi) = min_max(&[3, 1, 4, 1, 5]);
 
 ## Practice
 
-Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch05` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
 
-| Exercise | What you practise | Level |
+| Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `basics 4` | `bool` and `if` | easy |
-| `control-flow 1` | `if` as an expression | gentle |
-| `control-flow 2` | `for` over ranges, `while` | gentle |
-| `control-flow 3` | `loop` with `break value`, blocks | easy |
-| `control-flow 4` | `match` on integers and tuples | easy |
-| `control-flow 5` | Labelled `break` | medium |
-| `basics 5` | Coffee shop receipt (everything) | medium |
+| `ch05 1` | Nothing came back | fix |
+| `ch05 2` | Truthy? | predict |
+| `ch05 3` | Ticket price | write |
+| `ch05 4` | Where does it stop? | predict |
+| `ch05 5` | Add the even ones | write |
+| `ch05 6` | Keep halving | write |
+| `ch05 7` | Shipping zones | write |
+| `ch05 8` | Saving up (about 10 minutes) | write |
 
 > **End of Part I.** Did you skip an exercise of Ch. 2–5? This is a good moment to go back to it.

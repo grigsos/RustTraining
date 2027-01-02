@@ -53,9 +53,9 @@ COMPILER: dict[str, list[Mistake]] = {
     "E0594": [Mistake(r"", "You try to change something that is not marked as changeable. "
                            "Look for a missing `mut`, or a `&` that should be `&mut`.", "ch06")],
     "E0308": [
-        Mistake(r"expected `\(\)`|remove this semicolon|implicitly returns `\(\)`",
-                "Something gives back nothing (`()`) where a value is needed, or the other way round. "
-                "Check for a `;` after the last line: it throws the value away.", "ch05"),
+        Mistake(r"remove this semicolon", "The `;` at the end of the last line throws its value away.", "ch05"),
+        Mistake(r"implicitly returns `\(\)`", "This function promises a result, but it ends without giving one.", "ch05"),
+        Mistake(r"expected `\(\)`", "There is a value here that nobody uses. Is a `;` missing, or the `-> type` in the first line?", "ch05"),
         Mistake(r"expected `String`, found `&(?:'static )?str`",
                 "This is a borrowed text (`&str`), and an owned `String` is needed. Add `.to_string()`.", "ch04"),
         Mistake(r"expected `&str`, found `String`", "This is an owned `String`, and a borrowed `&str` is needed. Put `&` in front.", "ch04"),
@@ -135,7 +135,7 @@ COMPILER: dict[str, list[Mistake]] = {
     "E0133": [Mistake(r"", "This call is only allowed inside `unsafe {{ }}`. Say in a `// SAFETY:` comment why it is fine.", "ch19")],
 }
 NO_CODE = [  # typing errors have no code
-    Mistake(r"expected one of .*`;`|expected `;`", "A `;` is probably missing at the end of the line above.", "ch03"),
+    Mistake(r"expected `;`", "A `;` is probably missing at the end of the line above.", "ch03"),
     Mistake(r"unclosed delimiter|mismatched closing delimiter|unexpected closing delimiter|expected one of .*`\)`",
             "Your brackets do not match. Count the `{{ }}`, `( )` and `[ ]` around this line.", "ch05"),
     Mistake(r"character literal may only contain one codepoint", "Text goes in double quotes `\"...\"`. Single quotes are for one character.", "ch04"),
@@ -156,6 +156,9 @@ PANICS = [
 ]
 
 
+NO_IDEA = "Read the compiler's message above. If that is not enough, open its suggestion."
+
+
 def find(mistakes: list[Mistake], text: str) -> tuple[str, str] | None:
     """The (hint, chapter) of the first mistake whose pattern is in the text."""
     for mistake in mistakes:
@@ -167,7 +170,7 @@ def find(mistakes: list[Mistake], text: str) -> tuple[str, str] | None:
 
 def explain_error(message: dict, exercise: str) -> dict[str, Any]:
     """One error from `cargo --message-format=json`."""
-    own = f"src/{exercise}.rs"
+    own = exercise if exercise.endswith(".rs") else f"src/{exercise}.rs"
     spans = message["spans"]
     main = next((s for s in spans if s["is_primary"]), None)
     text = "\n".join(
@@ -182,7 +185,7 @@ def explain_error(message: dict, exercise: str) -> dict[str, Any]:
     # The suggestion is often the answer, so the page shows it only when asked.
     text_part, mark, rest = re.split(r"^(\s*(?:= )?help: )", message["rendered"] + "\nhelp: ", maxsplit=1, flags=re.MULTILINE)
     help_part = (mark + rest).removesuffix("\nhelp: ") if rest else ""
-    hint, chapter = found or ("Read the compiler's message above. If that is not enough, open its suggestion.", "")
+    hint, chapter = found or (NO_IDEA, "")
     return {
         "code": code, "hint": hint, "chapter": chapter, "message": message["message"],
         "line": main["line_start"] if main and main["file_name"].endswith(own) else 0,

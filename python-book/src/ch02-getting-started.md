@@ -313,8 +313,11 @@ Others, such as `struct`, `enum`, `trait` and `move`, are explained in the chapt
 
 ## Practice
 
-Do these now, while the chapter is fresh. Click one if you opened the book with `tools/play.py`, or check yourself with `./ex ch02` in the `exercises` folder ([how it works](ch00-introduction.md#how-to-use-this-book)).
+Do these now, while the chapter is fresh. They are quick: one to three minutes each. Open the book with `uv run tools/play.py` and click the first one ([how it works](ch00-introduction.md#how-to-use-this-book)).
 
-| Exercise | What you practise | Level |
+| Exercise | What you practise | Kind |
 |----------|-------------------|-------|
-| `basics 1` | Functions and `format!` | gentle |
+| `ch02 1` | Say hello | write |
+| `ch02 2` | A missing character | fix |
+| `ch02 3` | Let it change | fix |
+| `ch02 4` | When do you find out? | predict |

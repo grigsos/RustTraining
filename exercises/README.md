@@ -30,16 +30,16 @@ files as below, so you can switch between the page, your editor and `./ex`.
 3. Check your work from this folder:
 
    ```bash
-   ./ex basics 1            # check exercise 1
-   ./ex basics 1 add        # only the tests that use the function `add`
-   ./ex ch06                # your progress in the exercises that belong to Ch. 6
-   ./ex basics              # your progress in one topic
+   ./ex enums 1             # check exercise 1
+   ./ex enums 1 seconds     # only the tests that use the function `seconds`
+   ./ex ch08                # your progress in the exercises that belong to Ch. 8
+   ./ex enums               # your progress in one topic
    ./ex                     # your progress in all topics (slow the first time)
    ```
 4. Stuck? Open the hints one at a time. To see your code next to the answer:
 
    ```bash
-   ./ex answer basics 1     # - is yours, + is the answer
+   ./ex answer enums 1      # - is yours, + is the answer
    ```
 
 The answers are in `topics/<topic>/solutions/`, one file per exercise. There are often several good answers:
@@ -65,9 +65,9 @@ Four Python habits give confusing results:
 `./ex` only saves typing. The same in cargo's own words, using part of a **test's** name for the second one:
 
 ```bash
-cargo test --offline -p basics --test ex01                        # one exercise
-cargo test --offline -p basics --test ex01 adds                   # one test
-cargo test --offline -p basics --test ex01 --features solutions   # run the official answers
+cargo test --offline -p enums --test ex01                         # one exercise
+cargo test --offline -p enums --test ex01 green                  # one test
+cargo test --offline -p enums --test ex01  --features solutions   # run the official answers
 ```
 
 With plain cargo, a compile error in one exercise also stops the other exercises of that topic. `./ex` avoids that.
@@ -75,16 +75,19 @@ With plain cargo, a compile error in one exercise also stops the other exercises
 ## When to do which exercise
 
 Finish a chapter of the book, then do its exercises while it is fresh. You can solve them with what you have read so far, plus the short lesson of the topic.
-`./ex ch06` shows your progress for Ch. 6. Some topics are spread over several chapters.
+`./ex ch08` shows your progress for Ch. 8. Some topics are spread over several chapters.
+
+Chapters 2 to 6 have **quick exercises**: one per screen, one to three minutes each, only in the browser. Your answers and a log
+of your attempts are saved in `exercises/my-answers/`, which git ignores. Nothing leaves your computer.
 
 <!-- plan -->
 | After chapter | Do |
 |---------------|----|
-| 2. Getting Started | `basics` 1 |
-| 3. Variables and Types | `basics` 2 3, `types-and-strings` 1 2 |
-| 4. Strings and Printing | `types-and-strings` 3 4 5 |
-| 5. Control Flow and Functions | `basics` 4 5, `control-flow` 1 2 3 4 5 |
-| 6. Ownership and Borrowing | `ownership` 1 2 3 4 |
+| 2. Getting Started | 4 quick ones, in the browser |
+| 3. Variables and Types | 8 quick ones, in the browser |
+| 4. Strings and Printing | 1 quick ones, in the browser |
+| 5. Control Flow and Functions | 8 quick ones, in the browser |
+| 6. Ownership and Borrowing | 9 quick ones, in the browser |
 | 7. Structs and Methods | `collections` 3, `python-patterns` 1 |
 | 8. Enums and Pattern Matching | `enums` 1 2 3 4 5 |
 | 9. Data Structures and Collections | `collections` 1 2 4 5 |
@@ -101,7 +104,7 @@ Finish a chapter of the book, then do its exercises while it is fresh. You can s
 | 22. Capstone Project: CLI Task Manager | `capstone` 1 2 3 4 5 |
 <!-- end of plan -->
 
-That is 79 exercises. `./check.sh` is for maintainers: it expects untouched starters.
+`./check.sh` is for maintainers: it expects untouched starters.
 
 ## Reading offline
 

@@ -1,0 +1,218 @@
+[[exercise]]
+title = "Two prices"
+kind = "predict"
+task = "What does this print?"
+code = '''
+fn main() {
+    let price = 10;
+    {
+        let price = price * 2;
+        println!("{price}");
+    }
+    println!("{price}");
+}
+'''
+options = ["20, then 20", "20, then 10", "It does not compile: `price` is not `mut`"]
+correct = 1
+outcome = "prints"
+whys = [
+  "The inner `let` makes a second variable. It does not touch the first one.",
+  "Right. The inner `price` is a new variable. It ends at the `}`, and the outer one was never changed.",
+  "Nothing changes here. `let` makes a new variable with the same name, so no `mut` is needed.",
+]
+hint = "How many variables called `price` are there?"
+rule = "`let` always makes a new variable. Inside braces it hides the outer one only until the closing brace."
+
+[[exercise]]
+title = "Reuse a name"
+kind = "write"
+task = "Turn hours and minutes into seconds. Reuse the name `total` with a second `let`. The last line, without `;`, is the result."
+start = '''
+fn seconds(hours: i32, minutes: i32) -> i32 {
+    let total = hours * 60;
+    
+}
+'''
+answer = '''
+fn seconds(hours: i32, minutes: i32) -> i32 {
+    let total = hours * 60;
+    let total = total + minutes;
+    total * 60
+}
+'''
+input = "(i32, i32)"
+names = ["hours", "minutes"]
+call = "seconds(i.0, i.1)"
+random = "(r.i32(0, 100), r.i32(0, 59))"
+also = "(1, 0), (0, 1), (1, 1)"
+hint = "`total` holds minutes now. What must be added before you can turn it into seconds?"
+rule = "A second `let total = ...` may use the old `total` on its right side. That is called shadowing."
+wrong = [
+  { code = "fn seconds(hours: i32, minutes: i32) -> i32 { let total = hours * 60; let total = total + minutes; total }", hint = "You return minutes. One step is missing to get seconds." },
+  { code = "fn seconds(hours: i32, minutes: i32) -> i32 { let total = hours * 60; total * 60 + minutes }", hint = "You add the minutes after going to seconds, so one minute counts as one second." },
+]
+errors = [
+  { error = "E0384", code = "fn seconds(hours: i32, minutes: i32) -> i32 { let total = hours * 60; total = total + minutes; total * 60 }", hint = "Without `let` you change the old `total`, and that one is fixed. With `let` in front you make a new one." },
+]
+notes = [
+  { has = 'let mut ', code = "fn seconds(hours: i32, minutes: i32) -> i32 { let mut total = hours * 60; total += minutes; total * 60 }", say = "This works, and `mut` is fine here. Now try it without `mut`, with a second `let total = ...`." },
+]
+
+[[exercise]]
+title = "Change the type"
+kind = "predict"
+task = "`x` is `mut`. What happens?"
+code = '''
+fn main() {
+    let mut x = 5;
+    x = 5.5;
+    println!("{x}");
+}
+'''
+options = ["It prints 5.5", "It prints 5", "It does not compile"]
+correct = 2
+outcome = "error"
+whys = [
+  "In Python, yes. In Rust, `x` became an integer on the first line and stays one.",
+  "Rust never rounds silently. It refuses to compile instead.",
+  "Right. `mut` lets the value change, never the type.",
+]
+hint = "What does `mut` allow: a new value, a new type, or both?"
+rule = "The type of a variable is fixed when it is created, even if you did not write it down."
+
+[[exercise]]
+title = "Percent done"
+kind = "fix"
+task = "Return how much is done, as a percentage with decimals. 1 of 8 is 12.5."
+start = '''
+fn percent(done: u32, total: u32) -> f64 {
+    done / total * 100.0
+}
+'''
+answer = '''
+fn percent(done: u32, total: u32) -> f64 {
+    f64::from(done) / f64::from(total) * 100.0
+}
+'''
+input = "(u32, u32)"
+names = ["done", "total"]
+call = "percent(i.0, i.1)"
+random = "{ let t = r.u32(1, 500); (r.u32(0, t as i64), t) }"
+also = "(1, 8), (8, 8), (0, 3)"
+hint = "What is `1 / 8` when both numbers are integers?"
+rule = "Integer division throws the decimals away, and Rust never mixes number types. Convert first, then divide."
+wrong = [
+  { code = "fn percent(done: u32, total: u32) -> f64 { (done / total) as f64 * 100.0 }", hint = "You convert after dividing. By then the decimals are already gone." },
+  { code = "fn percent(done: u32, total: u32) -> f64 { (done * 100 / total) as f64 }", hint = "Close, but the division still happens between integers, so you lose everything after the decimal point." },
+  { code = "fn percent(done: u32, total: u32) -> f64 { done as f64 / total as f64 }", hint = "That is the fraction, such as 0.125. The task asks for a percentage." },
+]
+errors = [
+  { error = "E0277", needs = '\*\s*100\b(?!\.)', code = "fn percent(done: u32, total: u32) -> f64 { done as f64 / total as f64 * 100 }", hint = "`100` is a whole number, and you multiply it with an `f64`. How do you write 100 as a decimal number?" },
+  { error = "E0277", code = "fn percent(done: u32, total: u32) -> f64 { f64::from(done) / total * 100.0 }", hint = "One side is an `f64` and the other still a `u32`. Both sides of `/` and `*` need the same type." },
+]
+
+[[exercise]]
+title = "Too loud"
+kind = "predict"
+task = "A `u8` holds 0 to 255. What happens when you run this with `cargo run`?"
+code = '''
+fn louder(volume: u8, step: u8) -> u8 {
+    volume + step
+}
+
+fn main() {
+    println!("{}", louder(250, 10));
+}
+'''
+options = ["It prints 260", "It prints 4", "It prints 255", "It compiles, then stops with an error"]
+correct = 3
+outcome = "panic"
+whys = [
+  "Python's numbers grow as needed. A `u8` cannot hold 260.",
+  "It wraps around like this only in a release build, where the check is switched off.",
+  "It only stays at the maximum if you ask for it, with `saturating_add`.",
+  "Right. It panics: \"attempt to add with overflow\". A crash is better than a silently wrong number.",
+]
+hint = "260 does not fit. Would you rather have a wrong number or a loud error? Rust chose the same while you develop."
+rule = "Overflow panics in a normal build. Choose `checked_`, `saturating_` or `wrapping_` if you want something else."
+
+[[exercise]]
+title = "Never below zero"
+kind = "write"
+task = "Take `amount` from `balance`. If there is not enough, return 0."
+start = '''
+fn withdraw(balance: u32, amount: u32) -> u32 {
+    
+}
+'''
+answer = '''
+fn withdraw(balance: u32, amount: u32) -> u32 {
+    balance.saturating_sub(amount)
+}
+'''
+input = "(u32, u32)"
+names = ["balance", "amount"]
+call = "withdraw(i.0, i.1)"
+random = "(r.u32(0, 200), r.u32(0, 200))"
+also = "(5, 8), (8, 5), (5, 5)"
+hint = "What can a `u32` not hold, that `5 - 8` would need?"
+rule = "A `u32` has no negative numbers. The `saturating_` methods stop at the smallest or largest value."
+wrong = [
+  { code = "fn withdraw(balance: u32, amount: u32) -> u32 { balance - amount }", hint = "Plain `-` panics when the result would be negative. The book shows three families of methods that decide what happens instead." },
+  { code = "fn withdraw(balance: u32, amount: u32) -> u32 { balance.wrapping_sub(amount) }", hint = "`wrapping_` goes round: below 0 comes the largest `u32`. You want it to stop at 0." },
+]
+errors = [
+  { error = "E0308", needs = 'checked_sub', code = "fn withdraw(balance: u32, amount: u32) -> u32 { balance.checked_sub(amount) }", hint = "`checked_sub` answers \"maybe a number\", an `Option`. Another family gives you the number directly and stops at 0." },
+]
+
+[[exercise]]
+title = "Squeeze it in"
+kind = "predict"
+task = "258 does not fit in a `u8` (0 to 255). What does this print?"
+code = '''
+fn main() {
+    let big: i32 = 258;
+    println!("{}", big as u8);
+}
+'''
+options = ["255", "2", "It compiles, then stops with an error", "It does not compile"]
+correct = 1
+outcome = "prints"
+whys = [
+  "`as` does not stop at the maximum. It cuts off what does not fit.",
+  "Right. 258 - 256 is 2. `as` never complains, so use it only when you know the number fits.",
+  "Calculations check for overflow, but `as` does not.",
+  "`as` is always allowed between number types, even when it loses information.",
+]
+hint = "`as` never complains. So which number is left over?"
+rule = "`as` keeps only what fits and throws the rest away. `u8::try_from` is the careful version."
+
+[[exercise]]
+title = "Around the clock"
+kind = "write"
+task = "It is `hour` o'clock (0 to 23). Which hour is it after `change` hours? `change` can be negative: 2 o'clock minus 5 is 21."
+start = '''
+fn hour_after(hour: i32, change: i32) -> i32 {
+    
+}
+'''
+answer = '''
+fn hour_after(hour: i32, change: i32) -> i32 {
+    (hour + change).rem_euclid(24)
+}
+'''
+input = "(i32, i32)"
+names = ["hour", "change"]
+call = "hour_after(i.0, i.1)"
+random = "(r.i32(0, 23), r.i32(-100, 100))"
+also = "(2, -5), (23, 1), (0, 0), (5, 24)"
+hint = "In Python this is `(hour + change) % 24`. What does Rust's `%` do with a negative number?"
+rule = "Rust's `%` keeps the minus sign. `rem_euclid` gives the remainder that Python gives."
+wrong = [
+  { code = "fn hour_after(hour: i32, change: i32) -> i32 { (hour + change) % 24 }", hint = "This works until the sum is negative. Rust's `%` then gives a negative hour. Section \"Division and Remainder\" has the other one." },
+  { code = "fn hour_after(hour: i32, change: i32) -> i32 { hour + change }", hint = "After 23 comes 0. Nothing in your code goes round yet." },
+  { code = "fn hour_after(hour: i32, change: i32) -> i32 { (hour + change) % 24 + 24 }", hint = "Adding 24 repairs the negative hours, but now the others are 24 too high." },
+  { code = "fn hour_after(hour: i32, change: i32) -> i32 { (hour + change + 24) % 24 }", hint = "Adding 24 once is enough for one day back, but `change` can be -50." },
+  { code = "fn hour_after(hour: i32, change: i32) -> i32 { hour + change % 24 }", hint = "`%` goes before `+`, so only `change` is wrapped. Which part needs brackets?" },
+  { code = "fn hour_after(hour: i32, change: i32) -> i32 { hour + change.rem_euclid(24) }", hint = "The method belongs to `change` only, so `hour` is added after wrapping. Which part needs brackets?" },
+]
